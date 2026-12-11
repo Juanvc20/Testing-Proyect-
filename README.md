@@ -14,6 +14,9 @@ Requiere Node.js 20 o superior (se probó con Node.js 26).
 
 `npm run admin:setup` pide el correo y la contraseña (mínimo 10 caracteres, sin eco en pantalla) y guarda en `.env` solo el hash de la contraseña. `.env` está en `.gitignore`; `.env.example` explica cada variable. Sin `.env`, el login responde que el administrador no está configurado. Si no defines `SESSION_SECRET`, las sesiones se pierden al reiniciar el servidor.
 
+## Despliegue en Render
+`render.yaml` describe el servicio (Node, `npm start`, disco persistente en `/var/data`). En Render: **New → Blueprint**, elige este repositorio y rellena las tres variables secretas: `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` y `SESSION_SECRET`. Para obtenerlas, ejecuta `npm run admin:setup` en tu equipo y copia esos tres valores desde el `.env` generado (nunca subas el `.env`). Con `TRUST_PROXY=1` el límite de intentos de login cuenta por cliente y no por IP del proxy. El disco exige un plan de pago; sin disco, los datos vuelven al ejemplo con cada despliegue.
+
 ## Dónde está cada cosa
 | Ruta | Para quién | Qué hace |
 |---|---|---|

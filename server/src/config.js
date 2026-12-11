@@ -15,6 +15,8 @@ const dataFile = process.env.DATA_FILE || path.join(root, 'server', 'data', 'db.
 
 export const config = Object.freeze({
   port: Number(process.env.PORT) || 3000,
+  // Número de proxies de confianza delante del servidor (0 = ninguno). En Render: TRUST_PROXY=1.
+  trustProxy: Number(process.env.TRUST_PROXY) || false,
   dataFile,
   // Sesiones cerradas (solo jti y caducidad). Por defecto, al lado de DATA_FILE.
   revokedFile: process.env.REVOKED_FILE || path.join(path.dirname(dataFile), 'revoked-sessions.json'),

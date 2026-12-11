@@ -36,8 +36,11 @@ export function createServices(store, { clock, admin } = {}) {
   };
 }
 
-export function createApp({ store, clientDir, clock, admin, heartbeatMs }) {
+export function createApp({ store, clientDir, clock, admin, heartbeatMs, trustProxy = false }) {
   const app = express();
+  // Detrás de un proxy (Render, etc.) `req.ip` y `req.secure` salen de X-Forwarded-*. Sin esto, todos
+  // los clientes compartirían la IP del proxy y el límite de intentos de login bloquearía a todos a la vez.
+  app.set('trust proxy', trustProxy);
   const services = createServices(store, { clock, admin });
   const session = createSessionMiddleware(services.auth);
 

@@ -1,0 +1,28 @@
+# Blueprint de Render: servidor Express completo (tienda, API, panel y actualizaciones en vivo).
+# Los datos viven en un disco persistente; sin disco (plan gratuito) se reinician con cada despliegue.
+services:
+  - type: web
+    name: autocore
+    runtime: node
+    plan: starter # el disco persistente exige un plan de pago
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: autocore-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATA_FILE
+        value: /var/data/db.json
+      # Credenciales del administrador: se escriben en el panel de Render, nunca en el repositorio.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
