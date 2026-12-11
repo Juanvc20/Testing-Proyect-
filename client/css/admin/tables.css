@@ -1,0 +1,371 @@
+/* Tablas del panel, estados de fila, edición de precios y estados vacíos. */
+.table-scroll {
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.data-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: .9rem;
+}
+
+.data-table__head-cell {
+  padding: .65rem .875rem;
+  border-block-end: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-align: start;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.data-table__head-cell--num {
+  text-align: end;
+}
+
+.data-table__row {
+  transition: background-color var(--admin-dur) var(--admin-ease);
+}
+
+.data-table__row:hover {
+  background: var(--surface-2);
+}
+
+.data-table__cell {
+  padding: .65rem .875rem;
+  border-block-end: 1px solid var(--line);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.data-table__cell--num {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.data-table__cell--mono {
+  font-family: var(--f-mono);
+  font-size: .82rem;
+}
+
+.data-table__cell--wrap {
+  min-inline-size: 12rem;
+  white-space: normal;
+}
+
+.data-table__cell--muted {
+  color: var(--muted);
+}
+
+.data-table__cell--actions {
+  inline-size: 1%;
+}
+
+.data-table__actions {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+}
+
+/* La celda de stock lee estas variables; la fila con stock bajo las redefine (sin selectores descendientes). */
+.data-table__cell--stock {
+  color: var(--stock-color, inherit);
+  font-weight: var(--stock-weight, inherit);
+}
+
+/* ---------- Estados de fila (los pone el JS) ---------- */
+.fila--stock-bajo {
+  --stock-color: var(--bad);
+  --stock-weight: 700;
+
+  background-color: color-mix(in srgb, var(--bad-bg) 55%, transparent);
+  background-image: linear-gradient(var(--bad), var(--bad));
+  background-repeat: no-repeat;
+  background-size: .25rem 100%;
+}
+
+/* Variación de movimientos (clases que pone el JS): color + flecha + peso, no solo color. */
+.celda--positiva {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.celda--negativa {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.celda--positiva::before {
+  content: "\25B2\00a0";
+  content: "\25B2\00a0" / "";
+  font-size: .7em;
+}
+
+.celda--negativa::before {
+  content: "\25BC\00a0";
+  content: "\25BC\00a0" / "";
+  font-size: .7em;
+}
+
+@keyframes admin-row-flash {
+  from { background-color: color-mix(in srgb, var(--accent) 30%, var(--surface)); }
+}
+
+.fila--actualizada {
+  animation: admin-row-flash 1.5s var(--admin-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fila--actualizada {
+    animation: none;
+    background-color: var(--accent-soft);
+  }
+
+  .data-table__row {
+    transition: none;
+  }
+}
+
+/* ---------- Edición de precios ---------- */
+.price-field {
+  position: relative;
+  display: block;
+  inline-size: 8.5rem;
+}
+
+.price-field__control {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.margin-badge {
+  display: inline-block;
+  padding: .15rem .6rem;
+  border-radius: 999px;
+  background: var(--info-bg);
+  color: var(--info);
+  font-size: .8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* El estado va debajo del botón: un error largo nunca ensancha la fila ni queda fuera de vista. */
+.price-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .35rem;
+}
+
+.price-status {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: .4rem;
+  max-inline-size: 14rem;
+  min-block-size: 1.25rem;
+  color: var(--muted);
+  font-size: .85rem;
+  font-weight: 500;
+  white-space: normal;
+}
+
+.price-status:empty {
+  visibility: hidden;
+}
+
+/* Estados que escribe el JS en data-state: idle | saving | saved | error. */
+.price-status[data-state="saving"]::before {
+  content: "";
+  flex: none;
+  inline-size: .9rem;
+  block-size: .9rem;
+  border: .15rem solid var(--accent);
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: admin-spin .7s linear infinite;
+}
+
+.price-status[data-state="saved"] {
+  color: var(--ok);
+  animation: admin-fade-in var(--admin-dur) var(--admin-ease);
+}
+
+.price-status[data-state="saved"]::before {
+  content: "";
+  flex: none;
+  inline-size: .35rem;
+  block-size: .7rem;
+  margin-inline: .2rem .1rem;
+  border: solid currentColor;
+  border-width: 0 .17rem .17rem 0;
+  transform: translateY(-.1rem) rotate(45deg);
+}
+
+.price-status[data-state="error"] {
+  color: var(--bad);
+  animation: admin-fade-in var(--admin-dur) var(--admin-ease);
+}
+
+.price-status[data-state="error"]::before {
+  content: "!";
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border-radius: 50%;
+  background: var(--bad);
+  color: var(--surface);
+  font-size: .7rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .price-status[data-state="saving"]::before,
+  .price-status[data-state="saved"],
+  .price-status[data-state="error"] {
+    animation: none;
+  }
+}
+
+/* ---------- Estado vacío ---------- */
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: .35rem;
+  padding: clamp(1.5rem, 6vw, 3rem) 1rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  text-align: center;
+  animation: admin-fade-in var(--admin-dur-slow) var(--admin-ease);
+}
+
+.empty-state__icon {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  margin-block-end: .35rem;
+  opacity: .7;
+}
+
+.empty-state__title {
+  color: var(--fg);
+  font-family: var(--f-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty-state {
+    animation: none;
+  }
+}
+
+/* ---------- Botones de fila: solo icono en tabla, con texto en tarjetas ---------- */
+.btn--icon {
+  position: relative;
+}
+
+.btn__label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/*
+  ---------- Filas en formato tarjeta (1024 px o menos) ----------
+  Las clases --card las llevan la tabla, el cuerpo y las celdas de Inventario y Precios.
+  Cada celda muestra su etiqueta con el atributo data-label (escrito en el HTML).
+*/
+@media (max-width: 64rem) {
+  .data-table--cards,
+  .data-table__body--cards {
+    display: block;
+  }
+
+  .data-table__head--cards {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .data-table__body--cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: .75rem;
+    padding: .75rem;
+  }
+
+  .data-table__row--card {
+    display: grid;
+    gap: .4rem;
+    align-content: start;
+    padding: .75rem .875rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background-color: var(--surface);
+  }
+
+  .data-table__row--card.fila--stock-bajo {
+    background-color: color-mix(in srgb, var(--bad-bg) 55%, var(--surface));
+  }
+
+  .data-table__cell--card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0;
+    border: 0;
+    text-align: end;
+    white-space: normal;
+  }
+
+  .data-table__cell--card::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--muted);
+    font-size: .72rem;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-align: start;
+    text-transform: uppercase;
+  }
+
+  .data-table__cell--card.data-table__cell--actions {
+    inline-size: auto;
+    justify-content: flex-end;
+    padding-block-start: .4rem;
+    border-block-start: 1px solid var(--line);
+  }
+
+  .btn__label {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip: auto;
+  }
+
+  .price-field {
+    inline-size: 9rem;
+  }
+
+  .price-actions {
+    align-items: flex-end;
+  }
+}

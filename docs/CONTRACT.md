@@ -1,0 +1,211 @@
+# Contrato del panel administrativo
+
+Documento de referencia para los tres agentes. Lo escribe y lo mantiene el arquitecto; **ningún agente lo edita**. Si algo del contrato es imposible, ambiguo o falta un dato, el agente se detiene y lo reporta; no lo resuelve por su cuenta.
+
+- Raíz del proyecto: `C:\Users\TheRa\OneDrive\Documents\Claude works\Claude work\autocore`
+- Reglas de código obligatorias: `C:\Users\TheRa\OneDrive\Documents\Claude works\Claude work\CLAUDE.md` (leerlo entero antes de escribir una línea).
+- Decisiones del dueño: un solo administrador con credenciales propias; una sola tienda (AutoCore); **la tienda actual no cambia de diseño** (no se toca ningún estilo existente).
+- Sin dependencias nuevas. Si una parece imprescindible, el agente se detiene y pregunta.
+
+## 1. Zonas de archivos (un dueño por archivo)
+
+| Zona | Dueño |
+|---|---|
+| `server/src/**`, `server/tests/**`, `server/data/seed.json` | Agente 1 |
+| `client/js/live.js`, `client/js/admin/**` | Agente 1 |
+| `client/js/components/ui.js`, `client/js/main.js`, `client/js/views/store.js`, `client/js/views/catalog.js` | Agente 1, solo para el enganche en vivo: atributos `data-*` y hooks de suscripción. Prohibido cambiar clases, estructura visual o estilos |
+| `package.json` (solo `scripts`), `.gitignore`, `.env.example` | Agente 1 |
+| `client/admin/*.html`, `client/css/admin/**` | Agente 2 |
+| `docs/QA-REPORT.md` | Agente 3 |
+| `client/css/tokens.css`, `base.css`, `layout.css`, `components.css`, `client/index.html`, resto de `client/js/**`, `docs/CONTRACT.md`, `docs/PLAN-ADMIN.md`, `README.md` | Nadie (solo lectura) |
+
+Cualquier cambio fuera de la zona propia invalida la entrega.
+
+## 2. Entorno de pruebas de cada agente
+
+| Agente | Puerto | Datos |
+|---|---|---|
+| 1 | 3001 | `DATA_FILE` en una carpeta temporal fuera del proyecto |
+| 3 | 3100 | `DATA_FILE` en otra carpeta temporal fuera del proyecto |
+
+- No tocar `server/data/db.json` ni arrancar el servidor en el puerto 3000.
+- **No existe `.env` real.** Nadie lo crea ni lo lee. Para probar, cada agente pasa credenciales de prueba inventadas por él, solo como variables de entorno del proceso temporal, sin escribirlas en ningún archivo del proyecto.
+- Node.js está en `C:\Program Files\nodejs\` (si `node` no se reconoce, usar esa ruta o refrescar `PATH` en la sesión).
+
+## 3. API
+
+Formato de error existente: `{ "error": "mensaje", "details": [...] }`. Errores de dominio: 400 validación, 404 no existe, 409 conflicto.
+
+### 3.1 Autenticación (nuevo)
+| Método y ruta | Cuerpo | Respuesta |
+|---|---|---|
+| `POST /api/admin/login` | `{ email, password }` | 200 `{ email }` y cookie de sesión. 400 cuerpo inválido. 401 `"Credenciales incorrectas"` (mismo mensaje para email o contraseña erróneos). 429 tras 5 intentos fallidos por IP en 15 minutos. 503 `"Administrador no configurado: ejecuta npm run admin:setup"` si faltan variables |
+| `POST /api/admin/logout` | — | 204 y cookie borrada (idempotente) |
+| `GET /api/admin/me` | — | 200 `{ email }` o 401 |
+
+- Variables de entorno: `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` (scrypt con sal aleatoria; el formato lo define el Agente 1 y lo documenta en `.env.example`), `SESSION_SECRET` (opcional: si falta, secreto aleatorio por proceso), `PORT`, `DATA_FILE`.
+- `.env` se carga con `process.loadEnvFile()` protegido (ignorar si no existe). `.gitignore` incluye `.env`.
+- Sesión: cookie `autocore_admin`, firmada con HMAC-SHA256, `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` si la petición es HTTPS, caducidad de 8 horas (constante con nombre). Comparaciones en tiempo constante (`crypto.timingSafeEqual`). Sin librerías de cookies ni de hash.
+- Defensa CSRF: si una petición que modifica datos trae `Origin` y su host difiere de `Host`, responder 403.
+- Script `npm run admin:setup`: interactivo, para que lo ejecute **el dueño** en su terminal. Pide correo y contraseña (la contraseña sin eco ni impresión), escribe `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` y `SESSION_SECRET` (generado, si falta) en `.env`. Los agentes lo escriben y lo prueban solo con valores de prueba en una carpeta temporal, nunca en la raíz del proyecto.
+- Acceso a páginas: `/admin/login.html` es pública. `/admin/` y `/admin/index.html` exigen sesión; sin ella, redirección 302 a `/admin/login.html`. Los recursos `/css/admin/**` y `/js/admin/**` son públicos.
+
+### 3.2 Rutas que ahora exigen sesión (401 `"Inicia sesión para continuar"`)
+`POST /api/parts`, `PUT /api/parts/:sku`, `DELETE /api/parts/:sku`, `POST /api/parts/:sku/stock`, `PATCH /api/parts/:sku/price`, `GET /api/movements`.
+Siguen públicas: todas las lecturas existentes, `POST /api/orders` (compra de clientes), `GET /api/events` y el resto (requisa, quejas, resumen), que no se modifican en esta fase.
+
+### 3.3 Stock y precio (nuevo)
+- `POST /api/parts/:sku/stock` con `{ delta, reason, note? }`. `delta` entero distinto de 0. `reason` ∈ `entrada` (delta > 0), `salida` (delta < 0), `ajuste` (cualquiera). `note` opcional, máximo 200 caracteres. Respuesta 200 `{ part, movement }`. 409 si el stock resultante sería menor que 0. 404 si el SKU no existe.
+- `PATCH /api/parts/:sku/price` con `{ price }`. Número finito, ≥ costo. 200 con la pieza (`PartView`). 400 si no cumple.
+- `GET /api/movements?sku=&reason=&limit=` → lista de movimientos, más recientes primero. `limit` por defecto 100, máximo 500.
+- **Todo camino que cambie el stock debe registrar un movimiento y emitir evento**, sea cual sea su origen:
+
+| Origen | Movimiento | `actor` |
+|---|---|---|
+| `POST /api/parts` con stock inicial > 0 | `alta`, delta = +stock | email del admin |
+| `PUT /api/parts/:sku` cuyo stock cambió | `ajuste`, delta = diferencia | email del admin |
+| `DELETE /api/parts/:sku` con stock > 0 | `baja`, delta = −stock | email del admin |
+| `POST /api/parts/:sku/stock` | `entrada`, `salida` o `ajuste` | email del admin |
+| `POST /api/orders` (por cada línea) | `venta`, delta = −cantidad, `note` = id del pedido | `cliente` |
+
+- Cada cambio de stock es atómico (una sola transacción del `JsonStore`): actualizar la pieza y escribir el movimiento, o ninguno de los dos. Una venta multilínea mantiene su comportamiento actual de todo o nada.
+- Solo `venta` incrementa el contador `sold`.
+- Colección nueva `movements` en el store (añadirla al estado vacío), ids `MV-0001`… vía `nextId`.
+- Movimiento: `{ id, sku, delta, stockAfter, reason, note, actor, at }` con `at` en ISO 8601.
+
+### 3.4 Eventos en vivo (nuevo): `GET /api/events` (público, SSE)
+- Cabeceras: `Content-Type: text/event-stream`, `Cache-Control: no-cache`, `Connection: keep-alive`. Línea `retry: 3000` al conectar, comentario de latido cada 25 s, limpieza de la conexión al cerrar. Sin dependencias: bus de eventos en memoria dentro del proceso.
+- Formato: `event: <tipo>\ndata: <json>\n\n`.
+
+| Evento | Carga útil (nunca incluye costo ni margen) |
+|---|---|
+| `stock.changed` | `{ sku, stock, inTransit, belowMinimum, delta, reason, at }` |
+| `price.changed` | `{ sku, price, previousPrice, at }` |
+| `catalog.changed` | `{ reason: "created" \| "updated" \| "removed", sku, at }` |
+
+- `stock.changed` y `price.changed` se emiten después de confirmar la escritura, nunca antes.
+- `catalog.changed` (updated) cuando un `PUT` cambia datos distintos de stock y precio; (created) y (removed) con el alta y la baja de piezas.
+
+## 4. Landing (tienda) en vivo: sin cambios de diseño
+
+- `client/js/live.js` abre `EventSource('/api/events')`, se reconecta solo y expone una suscripción para que `main.js` la active una vez.
+- Atributos que `productCard` (en `ui.js`) debe emitir **sin cambiar clases ni estructura**: `data-sku="<sku>"` en `article.product`, `data-live-price` en el elemento del precio, `data-live-stock` en la nota de stock.
+- Al recibir `stock.changed`: actualizar el texto de `[data-live-stock]` con las mismas cadenas actuales (`N en almacén`, `Importando · llegan N`, `Agotado`), alternar la clase ya existente `stock-note--low`, y habilitar o deshabilitar el botón `[data-add]` (texto `Añadir` o `Sin stock`).
+- Al recibir `price.changed`: actualizar `[data-live-price]` con `formatMoney`.
+- Al recibir `catalog.changed`: volver a pintar la vista actual (catálogo, inicio) sin recargar la página.
+- Prohibido añadir CSS o animaciones nuevas a la tienda.
+
+## 5. DOM del panel (Agente 2 escribe el HTML; Agente 1 escribe el JS que lo usa)
+
+Reglas comunes: HTML semántico; el JS solo busca por `data-*` y `name` (nunca por clases ni por ids de estilo); el CSS solo estiliza por clases BEM planas (se permiten selectores de atributo sobre una clase para estados, p. ej. `.indicador-vivo[data-state="offline"]`); sin `onclick`; sin texto inventado en datos reales, que se rellena desde la API.
+
+Páginas y scripts (módulos ES, ruta relativa):
+- `client/admin/login.html` → `<script type="module" src="../js/admin/login.js">`
+- `client/admin/index.html` → `<script type="module" src="../js/admin/main.js">`
+- Ambas enlazan `../css/tokens.css`, `../css/base.css` (solo lectura) y los CSS de `../css/admin/`.
+
+### 5.1 `login.html`
+| Elemento | Hook |
+|---|---|
+| `<form>` | `data-admin-login-form` |
+| Correo | `<input type="email" name="email" id="login-email" required autocomplete="username">` con `<label for>` |
+| Contraseña | `<input type="password" name="password" id="login-password" required autocomplete="current-password">` con `<label for>` |
+| Error | contenedor `data-admin-login-error`, `role="alert"`, `hidden` por defecto |
+| Enviar | `<button type="submit" data-admin-login-submit>` |
+
+Al iniciar sesión, el JS redirige a `/admin/`.
+
+### 5.2 `index.html` (shell)
+- `<header>` con `data-admin-user` (correo del admin) y botón `data-action="logout"`.
+- `<nav aria-label="Panel">` lateral con enlaces `<a href="#inventario" data-admin-nav="inventario">`, `#movimientos`, `#precios`, y enlaces normales (no `data-admin-nav`) a `/#requisa` y `/#quejas`.
+- Colapsar o abrir el panel lateral en móvil: solo con HTML y CSS (casilla con su `<label>`, o `<details>`).
+- `<main>` con tres `<section data-admin-view="inventario|movimientos|precios" id="inventario|movimientos|precios">`. La vista visible se elige solo con CSS (`:target`, con `inventario` por defecto). Cada sección tiene `<h2>`.
+- El JS marca el enlace activo con `aria-current="page"` al cambiar el hash y al cargar.
+- Indicador de conexión: `data-admin-live-status` con `data-state="online"` u `"offline"` (lo cambia el JS) y texto visible.
+- Región de avisos: `data-admin-toasts` con `role="status"` y `aria-live="polite"`; plantilla `<template data-admin-toast>` con un hijo `data-field="message"`.
+- Diálogo de confirmación: `<dialog data-admin-confirm-dialog>` con `data-admin-confirm-message` y botones `data-action="confirm-yes"` y `data-action="confirm-no"`.
+
+### 5.3 Vista Inventario
+- Buscador `<input type="search" data-admin-search name="q">` y selector `<select data-admin-filter-category name="category">` (el JS añade las opciones).
+- Botón `data-action="part-new"`.
+- `<table>` con `<tbody data-admin-inventory-body>` y `<template data-admin-inventory-row>` que contiene un `<tr>` con celdas `data-field="sku|name|brand|category|stock|minStock|price"` y botones `data-action="stock-adjust"`, `data-action="part-edit"`, `data-action="part-delete"`.
+- Estado vacío `data-admin-empty="inventario"` con `hidden` por defecto.
+- `<dialog data-admin-part-dialog>` con `<form data-admin-part-form>` y estos campos con `<label for>` y estos `name` exactos: `sku`, `oem`, `name`, `category` (select), `brand`, `models` (texto separado por comas), `yearFrom`, `yearTo`, `fitment`, `condition` (select), `origin`, `supplier`, `location`, `stock`, `inTransit`, `minStock`, `cost`, `price`. Título `data-admin-form-title`, error `data-admin-form-error` (`role="alert"`, `hidden`), botón `data-action="dialog-close"` y botón `type="submit"`.
+- `<dialog data-admin-stock-dialog>` con `<form data-admin-stock-form>`: `data-admin-stock-title` (nombre de la pieza), `data-admin-stock-current` (stock actual), `<input type="hidden" name="sku">`, radios `name="direction"` con valores `in` y `out`, `<input type="number" name="quantity" min="1" required>`, `<select name="reason">` con las opciones `entrada`, `salida`, `ajuste`, `<input name="note" maxlength="200">`, error `data-admin-form-error`, botón `data-action="dialog-close"` y submit.
+
+### 5.4 Vista Movimientos
+`<tbody data-admin-movements-body>`, `<template data-admin-movement-row>` con celdas `data-field="at|sku|reason|delta|stockAfter|actor|note"`, filtros `<input name="sku" data-admin-movements-sku>` y `<select name="reason" data-admin-movements-reason>`, estado vacío `data-admin-empty="movimientos"`.
+
+### 5.5 Vista Precios
+`<tbody data-admin-prices-body>`, `<template data-admin-price-row>` con celdas `data-field="sku|name|cost|margin"`, un `<input type="number" name="price" step="0.01" min="0" data-admin-price-input>` con `<label>` (puede ser visualmente oculta), botón `data-action="price-save"` y `<output data-admin-price-status data-state="idle">` (el JS usa `idle|saving|saved|error`; es `aria-live="polite"`). Estado vacío `data-admin-empty="precios"`. El margen se recalcula mientras se escribe.
+
+### 5.6 Clases de estado que añade el JS (Agente 2 debe darles estilo)
+- `fila--actualizada` en una fila durante 1,5 s tras un cambio en vivo.
+- `fila--stock-bajo` en filas con stock por debajo del mínimo.
+- `aria-busy="true"` en un formulario mientras se envía; el botón de envío pasa a `disabled`.
+- Los contenedores de error y de estado vacío se muestran o se ocultan con el atributo `hidden`.
+
+## 6. Reglas de calidad (resumen de CLAUDE.md, aplican a todo el código nuevo)
+- HTML: semántico, etiquetas enlazadas a sus campos, `alt` descriptivo, sin `onclick`.
+- CSS: clases BEM planas, sin id, sin `!important`, sin cadenas de descendientes, unidades `rem` y `clamp()`, layout con Flexbox o Grid y `gap`. Respetar `prefers-reduced-motion`. Mismos tokens de color y tipografía que la tienda, en modo claro y oscuro.
+- JS: `const`, constantes con nombre en `UPPER_SNAKE_CASE`, sin números mágicos, sin mutar argumentos, validación al inicio con errores claros, `async/await`, comprobar `response.ok`, `encodeURIComponent`, `Promise.all` para peticiones independientes, nunca tragar errores, `??` en vez de `||` para valores por defecto, `Set` y `Map` donde corresponda.
+- Código existente que incumple estas reglas **no se reescribe**; se reporta.
+
+## 7. Entrega de cada agente
+Un informe corto con: archivos creados y modificados (rutas), cómo se verificó cada cosa, qué no se pudo verificar, cualquier incumplimiento del contrato y los problemas del código existente que notó. Si falta un dato, se detiene antes de inventarlo.
+
+## 8. Aclaraciones tras la Fase 1 (vinculantes para el Agente 2)
+
+El JS del panel ya está escrito y verificado por el arquitecto en `client/js/admin/` (solo lectura para el Agente 2: léelo para ver cómo usa cada hook). Si falta un hook obligatorio, la consola del navegador nombra cuál.
+
+1. **Opciones de los selectores: las escribe el HTML.**
+   - `category` del diálogo de pieza: `Frenos`, `Motor`, `Transmisión`, `Suspensión`, `Eléctrico`, `Carrocería`, `Refrigeración`, `Interior`, `Escape`, `Llantas` (el `value` es exactamente el mismo texto).
+   - `condition`: `Nuevo`, `Usado`, `Reacondicionado`.
+   - `[data-admin-filter-category]`: primera opción `value=""` con el texto «Todas las categorías». El JS añade las opciones de categoría al cargar.
+   - `[data-admin-movements-reason]`: `value=""` «Todos los motivos» y los valores `entrada`, `salida`, `ajuste`, `venta`, `alta`, `baja`.
+   - `name="reason"` del diálogo de stock: solo `entrada`, `salida`, `ajuste`. Radios `direction`: valores `in` y `out`.
+2. **Indicador de conexión:** `[data-admin-live-status]` va **vacío, sin hijos**. El JS escribe «En vivo» o «Sin conexión» y cambia `data-state`. El punto o icono lo dibuja el CSS con `::before`.
+3. **Avisos (toast):** el mensaje va en un descendiente `[data-field="message"]` de la plantilla. Los de error llevan además `data-state="error"`: dales estilo.
+4. **Filas:** el JS pone `data-sku` en cada `<tr>`. La celda `oem` no se muestra ni se rellena.
+5. **Estado de precio:** `<output data-admin-price-status>`; el JS escribe su texto y cambia `data-state` (`idle`, `saving`, `saved`, `error`).
+6. **Vista por defecto sin JS:** como las vistas se eligen con `:target`, la vista Inventario debe mostrarse cuando no hay ningún `:target`. Se permite una única excepción a la regla de selectores planos para eso y para los estados `:checked`, y debe quedar comentada en el CSS.
+7. **Rutas relativas:** las páginas se sirven en `/admin/...`; `../css/...` y `../js/...` resuelven bien tanto en `/admin/` como en `/admin/index.html`.
+8. **Entorno del Agente 2:** puerto **3002**, `DATA_FILE` temporal fuera del proyecto, credenciales de prueba inventadas por el agente y pasadas solo como variables de entorno del proceso (el hash se genera con `hashPassword` de `server/src/services/passwordHasher.js`, sin escribirlo en ningún archivo del proyecto). `/admin/` exige sesión: se entra por `/admin/login.html`.
+9. **Fuera de alcance del Agente 2:** `<script>` en línea, cualquier JS de lógica, cualquier archivo que no esté en `client/admin/` o `client/css/admin/`.
+
+## 9. Ciclo de correcciones tras el QA (`docs/QA-REPORT.md`)
+
+Decisiones del dueño: (1) proteger con sesión todos los datos internos; (2) las vistas antiguas Inventario, Requisa y Quejas **no cambian de menú ni de diseño**: sin sesión muestran un aviso con enlace al login. El orden sigue siendo secuencial: **Agente 1, después Agente 2**. Cada uno corrige solo los defectos que el informe le asigna, más lo que este apartado indica. No se arregla nada más, y los defectos no listados quedan pendientes.
+
+### 9.1 Seguridad de lectura (sustituye lo dicho en 3.2 sobre «lecturas públicas»)
+- `GET /api/parts` y `GET /api/parts/:sku`: **sin sesión devuelven la vista pública**, que NO incluye `cost`, `margin`, `supplier`, `location`, `minStock`, `sold` ni `stockValue`. Con sesión de administrador devuelven la vista completa de hoy. La vista pública conserva todo lo que usa `productCard`.
+- Las consultas públicas no pueden inferir campos internos: el orden solo admite `sku`, `name`, `brand`, `category`, `condition`, `origin`, `stock`, `price` (con `cost`, `margin`, `stockValue` o `supplier` responde 400); el filtro `status` público solo admite `almacen` y `transito`; la búsqueda `q` pública no mira el proveedor.
+- Ahora exigen sesión (401 `"Inicia sesión para continuar"`): `GET /api/inventory/summary`, `GET /api/orders`, `GET /api/orders/:id`, `GET /api/complaints`, `POST /api/complaints`, `PATCH /api/complaints/:id`, `GET /api/requisition/today`, `GET /api/requisition/requests`, `POST /api/requisition/requests`, `PATCH /api/requisition/requests/:id`. Siguen públicos: `GET /api/categories`, `/api/vehicles`, `/api/origins`, `GET /api/parts*` (vista pública), `POST /api/orders` (compra de clientes), `GET /api/events`, `GET /api/health`.
+- `GET /api/events`: sin sesión, la carga útil de `stock.changed` es `{ sku, stock, inTransit, belowMinimum, at }` (sin `delta` ni `reason`); con sesión incluye todo lo definido en 3.4. `price.changed` y `catalog.changed` no cambian.
+- Las vistas antiguas `client/js/views/{inventory,requisition,complaints}.js` y `client/js/components/ui.js`: cuando la API responde 401, la vista muestra un aviso con **las clases que ya existen** (por ejemplo `notice`) que dice «Inicia sesión como administrador para ver esta sección» y un enlace a `/admin/login.html`. Sin tocar CSS, menú ni marcado general.
+
+### 9.2 Correcciones del Agente 1 (servidor y JS)
+Defectos asignados: D-04, D-05, D-10, D-11, D-12, D-14, D-15, D-16, D-17 (comentar o sustituir por `??` donde un valor vacío válido deba respetarse), D-18; más lo de 9.1 y el `.catch(() => ({}))` de `client/js/admin/adminApi.js`.
+- **D-04:** `PUT /api/parts/:sku` acepta `expectedStock` opcional. Si llega y no coincide con el stock actual, responde 409 con un mensaje claro y no escribe nada. El diálogo de pieza del panel lo envía siempre al editar. Sin `expectedStock` se mantiene el comportamiento actual (lo usa la vista antigua).
+- **D-05:** al reconectar, la tienda repinta la vista actual (como hace el panel).
+- **D-10:** `logout` invalida el token de esa sesión hasta su caducidad (lista de revocación en memoria que se purga sola).
+- **D-11:** líneas de pedido nulas o de tipo incorrecto dan 400, no 500.
+- **D-12:** el panel no recarga datos de más al arrancar.
+- **D-14:** tras eliminar una pieza, el foco pasa al buscador.
+- **D-15:** el botón Guardar de precios queda `disabled` mientras guarda.
+- **D-16:** `[data-admin-stock-current]` se actualiza en vivo si el stock cambia con el diálogo abierto.
+- **D-18:** `Retry-After` en el 429 y cabeceras `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` y `Referrer-Policy: same-origin` en todas las respuestas.
+- Nombres accesibles (**D-07**), solo desde el JS: botones de fila con `aria-label` = texto visible + nombre de la pieza («Editar Pastillas…»); input de precio con `aria-label` «Precio de venta de <pieza>»; botón Guardar con «Guardar precio de <pieza>».
+- Variación de movimientos (**D-09**, lado JS): añadir a `[data-field="delta"]` la clase `celda--positiva` si delta > 0 o `celda--negativa` si delta < 0.
+- Menú móvil (**D-06**, lado JS): hook **opcional** `[data-admin-menu-toggle]` (la casilla del menú; si no existe, no es un error): se desmarca al pulsar un enlace del panel y con la tecla Esc.
+- Tests: actualizar los existentes que llamaban sin sesión a rutas ahora protegidas, y añadir los nuevos (vista pública sin campos internos, 401 de cada ruta protegida, `expectedStock`, 400 de pedido nulo, `Retry-After`, revocación en logout, carga útil pública del SSE).
+
+### 9.3 Correcciones del Agente 2 (HTML y CSS)
+Defectos asignados: D-02, D-03, D-06 (lado HTML y CSS), D-09 (estilos), D-13, D-19, D-20, D-21 (en lo posible), y que el título de la barra superior no se recorte a 375 px.
+- Añadir `data-admin-menu-toggle` a la casilla del menú (junto a lo que ya tiene).
+- Estilos para `celda--positiva` y `celda--negativa` sobre `[data-field="delta"]`, sin depender solo del color (el signo ya aparece en el texto).
+- **D-02 y D-03:** a anchos de 1024 px o menos, el panel lateral pasa a modo compacto de iconos y las tablas de Inventario y Precios deben dejar visibles las acciones, el campo de precio, el margen, el botón Guardar y el estado sin desplazar horizontalmente (por ejemplo, filas en formato de tarjeta con `data-label` en cada celda del `<template>`, escrito en el HTML). Nadie debe quedar sin ver un error de precio.
+- Los hooks no cambian de nombre. Los nuevos atributos `data-label` los ignora el JS.
+
+### 9.4 Fuera de este ciclo (quedan pendientes y se reportan)
+D-17 parcial, el selector de `D-19` si exige romper la regla de estado por fila, comportamiento sin `@starting-style` en navegadores antiguos, `prefers-reduced-motion` no verificado en vivo, y todo lo marcado NO VERIFICADO en el informe.

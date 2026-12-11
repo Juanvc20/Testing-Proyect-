@@ -1,0 +1,403 @@
+/*
+  Estructura del panel: panel lateral, barra superior y vistas.
+  El panel lateral se abre y se cierra solo con CSS: una casilla (.menu-toggle__input)
+  y la regla :has() de .admin-shell. La casilla marcada significa:
+    - escritorio: panel lateral reducido a iconos
+    - móvil: panel lateral desplegado sobre el contenido
+*/
+.admin-shell {
+  --sidebar-w: var(--admin-sidebar-w);
+  --sidebar-x: 0;
+  --sidebar-vis: visible;
+  --label-opacity: 1;
+  --scrim-opacity: 0;
+  --scrim-vis: hidden;
+
+  display: grid;
+  flex: 1;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  min-block-size: 100vh;
+  transition: grid-template-columns var(--admin-dur) var(--admin-ease);
+}
+
+/* Excepción comentada a los selectores planos: :has() con la casilla del menú. */
+.admin-shell:has(.menu-toggle__input:checked) {
+  --sidebar-w: var(--admin-rail-w);
+  --label-opacity: 0;
+}
+
+/*
+  Anchos de 1024 px o menos (64rem): panel lateral compacto de iconos siempre visible;
+  la casilla marcada lo despliega por encima del contenido (con fondo oscuro).
+*/
+@media (max-width: 64rem) {
+  .admin-shell {
+    --sidebar-w: var(--admin-rail-w);
+    --label-opacity: 0;
+
+    grid-template-columns: var(--admin-rail-w) minmax(0, 1fr);
+  }
+
+  .admin-shell:has(.menu-toggle__input:checked) {
+    --sidebar-w: var(--admin-sidebar-w);
+    --label-opacity: 1;
+    --scrim-opacity: 1;
+    --scrim-vis: visible;
+  }
+}
+
+/* Móvil: sin riel; el panel lateral sale por el borde y la casilla marcada lo abre. */
+@media (max-width: 47.99rem) {
+  .admin-shell {
+    --sidebar-w: var(--admin-sidebar-w);
+    --sidebar-x: -100%;
+    --sidebar-vis: hidden;
+    --label-opacity: 1;
+
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-shell:has(.menu-toggle__input:checked) {
+    --sidebar-w: var(--admin-sidebar-w);
+    --sidebar-x: 0;
+    --sidebar-vis: visible;
+    --label-opacity: 1;
+    --scrim-opacity: 1;
+    --scrim-vis: visible;
+  }
+}
+
+/* ---------- Panel lateral ---------- */
+.sidebar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  block-size: 100vh;
+  block-size: 100dvh;
+  padding: 1rem .8125rem;
+  overflow: hidden auto;
+  border-inline-end: 1px solid color-mix(in srgb, var(--header-fg) 10%, transparent);
+  background: var(--header);
+  color: var(--header-fg);
+  transform: translateX(var(--sidebar-x));
+  visibility: var(--sidebar-vis);
+  transition: transform var(--admin-dur) var(--admin-ease), visibility var(--admin-dur) var(--admin-ease);
+}
+
+/* En compacto y en móvil el panel lateral es fijo: el contenido no se desplaza al desplegarlo. */
+@media (max-width: 64rem) {
+  .sidebar {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: var(--sidebar-w);
+    max-inline-size: 85vw;
+    transition: transform var(--admin-dur) var(--admin-ease), visibility var(--admin-dur) var(--admin-ease),
+      inline-size var(--admin-dur) var(--admin-ease);
+  }
+
+  .workspace {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .workspace {
+    grid-column: 1;
+  }
+}
+
+.sidebar__brand {
+  display: flex;
+  align-items: center;
+  gap: .875rem;
+  padding: .25rem .75rem;
+  color: var(--header-fg);
+  font-family: var(--f-display);
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sidebar__brand-mark {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  color: color-mix(in srgb, var(--accent) 55%, var(--header-fg));
+}
+
+.sidebar__label {
+  opacity: var(--label-opacity);
+  transition: opacity var(--admin-dur) var(--admin-ease);
+}
+
+.sidebar__group {
+  display: grid;
+  gap: .25rem;
+}
+
+.sidebar__group-title {
+  margin: 0;
+  padding: 0 .75rem .25rem;
+  color: color-mix(in srgb, var(--header-fg) 55%, transparent);
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: var(--label-opacity);
+  transition: opacity var(--admin-dur) var(--admin-ease);
+}
+
+.nav__list {
+  display: grid;
+  gap: .25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: .875rem;
+  padding: .65rem .75rem;
+  border-radius: .5rem;
+  color: color-mix(in srgb, var(--header-fg) 72%, transparent);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--admin-dur) var(--admin-ease), color var(--admin-dur) var(--admin-ease);
+}
+
+.nav__link:hover {
+  background: color-mix(in srgb, var(--header-fg) 9%, transparent);
+  color: var(--header-fg);
+}
+
+.nav__link:focus-visible {
+  outline-color: var(--header-fg);
+}
+
+/* Estado activo: lo marca el JS con aria-current="page". */
+.nav__link[aria-current="page"] {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  color: var(--header-fg);
+  font-weight: 600;
+}
+
+.nav__link[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-block: .5rem;
+  inset-inline-start: -.8125rem;
+  inline-size: .25rem;
+  border-radius: 0 .25rem .25rem 0;
+  background: color-mix(in srgb, var(--accent) 60%, var(--header-fg));
+}
+
+/* Fondo que cierra el panel lateral en móvil (es la etiqueta de la misma casilla). */
+.admin-shell__scrim {
+  display: none;
+}
+
+@media (max-width: 64rem) {
+  .admin-shell__scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: block;
+    background: color-mix(in srgb, var(--header) 60%, transparent);
+    opacity: var(--scrim-opacity);
+    visibility: var(--scrim-vis);
+    transition: opacity var(--admin-dur) var(--admin-ease), visibility var(--admin-dur) var(--admin-ease);
+  }
+}
+
+/* ---------- Zona de trabajo ---------- */
+.workspace {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .625rem clamp(.75rem, 3vw, 2rem);
+  border-block-end: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  backdrop-filter: blur(.5rem);
+}
+
+.topbar__title {
+  flex: 1;
+  min-inline-size: 0;
+  font-size: clamp(1rem, 4.5vw, 1.25rem);
+  line-height: 1.15;
+}
+
+.topbar__user {
+  max-inline-size: 14rem;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: .88rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 39.99rem) {
+  .topbar__user {
+    display: none;
+  }
+
+  .topbar__logout-text {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* Botón de menú: casilla oculta pero enfocable + etiqueta con aspecto de botón. */
+.menu-toggle__input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.menu-toggle {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color var(--admin-dur) var(--admin-ease), color var(--admin-dur) var(--admin-ease);
+}
+
+.menu-toggle:hover {
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.menu-toggle__input:focus-visible + .menu-toggle {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Vistas (se eligen con :target) ---------- */
+/* position: relative contiene los textos .visually-hidden (evita desbordes horizontales). */
+.workspace__main {
+  position: relative;
+  display: grid;
+  flex: 1;
+  align-content: start;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+.view {
+  display: none;
+  gap: 1.25rem;
+  min-inline-size: 0;
+  max-inline-size: 90rem;
+  scroll-margin-block-start: 5rem;
+}
+
+/*
+  Excepción comentada a los selectores planos (CONTRACT 8.6): :target elige la vista y,
+  cuando ninguna vista es el destino, se muestra la marcada como .view--default (Inventario).
+*/
+.view:target,
+.workspace__main:not(:has(.view:target)) .view--default {
+  display: grid;
+  animation: admin-rise-in var(--admin-dur-slow) var(--admin-ease) both;
+}
+
+.view__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: .75rem 1.5rem;
+}
+
+.view__heading {
+  display: grid;
+  gap: .25rem;
+}
+
+.view__title {
+  font-size: clamp(1.6rem, 3.5vw, 2rem);
+}
+
+.view__text {
+  color: var(--muted);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .625rem;
+}
+
+.toolbar__grow {
+  flex: 1 1 14rem;
+}
+
+.toolbar__select {
+  flex: 0 1 14rem;
+}
+
+.search-field {
+  position: relative;
+  display: block;
+}
+
+.toolbar__grow,
+.toolbar__select {
+  position: relative;
+}
+
+.search-field__icon {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: .75rem;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.search-field__control {
+  padding-inline-start: 2.4rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell,
+  .sidebar,
+  .sidebar__label,
+  .sidebar__group-title,
+  .admin-shell__scrim,
+  .view:target,
+  .workspace__main:not(:has(.view:target)) .view--default {
+    transition: none;
+    animation: none;
+  }
+}

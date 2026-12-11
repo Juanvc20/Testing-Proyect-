@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Panel · Administración AutoCore</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/admin/admin-base.css">
+  <link rel="stylesheet" href="../css/admin/shell.css">
+  <link rel="stylesheet" href="../css/admin/tables.css">
+  <link rel="stylesheet" href="../css/admin/dialogs.css">
+  <link rel="stylesheet" href="../css/admin/feedback.css">
+</head>
+<body>
+  <div class="admin-shell">
+
+    <nav class="sidebar" aria-label="Panel">
+      <a class="sidebar__brand" href="#inventario" title="AutoCore">
+        <svg class="icon sidebar__brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="9"/>
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>
+        </svg>
+        <span class="sidebar__label">AutoCore</span>
+      </a>
+
+      <section class="sidebar__group" aria-labelledby="nav-title-gestion">
+        <p class="sidebar__group-title" id="nav-title-gestion">Gestión</p>
+        <ul class="nav__list">
+          <li>
+            <a class="nav__link" href="#inventario" data-admin-nav="inventario" title="Inventario">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/>
+                <path d="M3 7.5 12 12l9-4.5M12 12v9"/>
+              </svg>
+              <span class="sidebar__label">Inventario</span>
+            </a>
+          </li>
+          <li>
+            <a class="nav__link" href="#movimientos" data-admin-nav="movimientos" title="Movimientos">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M7 20V4M7 4 3.5 7.5M7 4l3.5 3.5M17 4v16M17 20l-3.5-3.5M17 20l3.5-3.5"/>
+              </svg>
+              <span class="sidebar__label">Movimientos</span>
+            </a>
+          </li>
+          <li>
+            <a class="nav__link" href="#precios" data-admin-nav="precios" title="Precios">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M3 12V4h8l10 10-8 8z"/>
+                <circle cx="7.5" cy="8.5" r="1.2"/>
+              </svg>
+              <span class="sidebar__label">Precios</span>
+            </a>
+          </li>
+        </ul>
+      </section>
+
+      <section class="sidebar__group" aria-labelledby="nav-title-tienda">
+        <p class="sidebar__group-title" id="nav-title-tienda">En la tienda</p>
+        <ul class="nav__list">
+          <li>
+            <a class="nav__link" href="/#requisa" title="Requisa">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <rect x="6" y="4" width="12" height="17" rx="2"/>
+                <path d="M9 4h6v3H9zM9 12h6M9 16h4"/>
+              </svg>
+              <span class="sidebar__label">Requisa</span>
+            </a>
+          </li>
+          <li>
+            <a class="nav__link" href="/#quejas" title="Quejas">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M4 5h16v11H9l-5 4z"/>
+              </svg>
+              <span class="sidebar__label">Quejas</span>
+            </a>
+          </li>
+        </ul>
+      </section>
+    </nav>
+
+    <label class="admin-shell__scrim" for="menu-toggle" aria-hidden="true"></label>
+
+    <div class="workspace">
+      <header class="topbar">
+        <input class="menu-toggle__input" type="checkbox" id="menu-toggle" name="menu-toggle" data-admin-menu-toggle>
+        <label class="menu-toggle" for="menu-toggle">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+          <span class="visually-hidden">Mostrar u ocultar el panel lateral</span>
+        </label>
+        <h1 class="topbar__title">Panel de administración</h1>
+        <span class="live-status" role="status" data-admin-live-status></span>
+        <span class="topbar__user" data-admin-user></span>
+        <button class="btn btn--ghost btn--small" type="button" data-action="logout">
+          <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/>
+          </svg>
+          <span class="topbar__logout-text">Cerrar sesión</span>
+        </button>
+      </header>
+
+      <main class="workspace__main">
+
+        <!-- ===== Inventario ===== -->
+        <section class="view view--default" id="inventario" data-admin-view="inventario" aria-labelledby="inventario-title">
+          <header class="view__header">
+            <div class="view__heading">
+              <h2 class="view__title" id="inventario-title">Inventario</h2>
+              <p class="view__text">Piezas, existencias y mínimos de reposición.</p>
+            </div>
+            <button class="btn btn--primary" type="button" data-action="part-new">
+              <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
+              Nueva pieza
+            </button>
+          </header>
+
+          <div class="toolbar">
+            <div class="toolbar__grow">
+              <label class="visually-hidden" for="inventory-search">Buscar piezas</label>
+              <span class="search-field">
+                <svg class="icon icon--small search-field__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <circle cx="11" cy="11" r="7"/>
+                  <path d="m20 20-3.5-3.5"/>
+                </svg>
+                <input class="control search-field__control" type="search" id="inventory-search" name="q" placeholder="Buscar por SKU, nombre, marca o categoría" data-admin-search autocomplete="off">
+              </span>
+            </div>
+            <div class="toolbar__select">
+              <label class="visually-hidden" for="inventory-category">Filtrar por categoría</label>
+              <select class="control" id="inventory-category" name="category" data-admin-filter-category>
+                <option value="">Todas las categorías</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-scroll" role="region" aria-label="Tabla de inventario" tabindex="0">
+            <table class="data-table data-table--cards">
+              <thead class="data-table__head--cards">
+                <tr>
+                  <th class="data-table__head-cell" scope="col">SKU</th>
+                  <th class="data-table__head-cell" scope="col">Pieza</th>
+                  <th class="data-table__head-cell" scope="col">Marca</th>
+                  <th class="data-table__head-cell" scope="col">Categoría</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col">Stock</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col">Mínimo</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col">Precio</th>
+                  <th class="data-table__head-cell" scope="col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="data-table__body--cards" data-admin-inventory-body></tbody>
+              <template data-admin-inventory-row>
+                <tr class="data-table__row data-table__row--card">
+                  <td class="data-table__cell data-table__cell--card data-table__cell--mono" data-label="SKU" data-field="sku"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--wrap" data-label="Pieza" data-field="name"></td>
+                  <td class="data-table__cell data-table__cell--card" data-label="Marca" data-field="brand"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--muted" data-label="Categoría" data-field="category"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--num data-table__cell--stock" data-label="Stock" data-field="stock"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--num data-table__cell--muted" data-label="Mínimo" data-field="minStock"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--num" data-label="Precio" data-field="price"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--actions">
+                    <span class="data-table__actions">
+                      <button class="btn btn--ghost btn--small btn--icon" type="button" data-action="stock-adjust" title="Stock">
+                        <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                          <path d="M7 20V4M7 4 3.5 7.5M7 4l3.5 3.5M17 4v16M17 20l-3.5-3.5M17 20l3.5-3.5"/>
+                        </svg>
+                        <span class="btn__label">Stock</span>
+                      </button>
+                      <button class="btn btn--ghost btn--small btn--icon" type="button" data-action="part-edit" title="Editar">
+                        <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                          <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>
+                        </svg>
+                        <span class="btn__label">Editar</span>
+                      </button>
+                      <button class="btn btn--ghost btn--danger btn--small btn--icon" type="button" data-action="part-delete" title="Eliminar">
+                        <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                          <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>
+                        </svg>
+                        <span class="btn__label">Eliminar</span>
+                      </button>
+                    </span>
+                  </td>
+                </tr>
+              </template>
+            </table>
+          </div>
+
+          <section class="empty-state" data-admin-empty="inventario" hidden>
+            <svg class="icon empty-state__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/>
+              <path d="M3 7.5 12 12l9-4.5M12 12v9"/>
+            </svg>
+            <p class="empty-state__title">Sin resultados</p>
+            <p>No hay piezas que mostrar con la búsqueda y los filtros actuales.</p>
+          </section>
+        </section>
+
+        <!-- ===== Movimientos ===== -->
+        <section class="view" id="movimientos" data-admin-view="movimientos" aria-labelledby="movimientos-title">
+          <header class="view__header">
+            <div class="view__heading">
+              <h2 class="view__title" id="movimientos-title">Movimientos</h2>
+              <p class="view__text">Historial de entradas, salidas y ajustes de stock, del más reciente al más antiguo.</p>
+            </div>
+          </header>
+
+          <div class="toolbar">
+            <div class="toolbar__grow">
+              <label class="visually-hidden" for="movements-sku">Filtrar por SKU</label>
+              <input class="control control--mono" type="text" id="movements-sku" name="sku" placeholder="Filtrar por SKU" data-admin-movements-sku autocomplete="off">
+            </div>
+            <div class="toolbar__select">
+              <label class="visually-hidden" for="movements-reason">Filtrar por motivo</label>
+              <select class="control" id="movements-reason" name="reason" data-admin-movements-reason>
+                <option value="">Todos los motivos</option>
+                <option value="entrada">Entrada</option>
+                <option value="salida">Salida</option>
+                <option value="ajuste">Ajuste</option>
+                <option value="venta">Venta</option>
+                <option value="alta">Alta</option>
+                <option value="baja">Baja</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-scroll" role="region" aria-label="Tabla de movimientos" tabindex="0">
+            <table class="data-table data-table--cards">
+              <thead class="data-table__head--cards">
+                <tr>
+                  <th class="data-table__head-cell" scope="col">Fecha</th>
+                  <th class="data-table__head-cell" scope="col">SKU</th>
+                  <th class="data-table__head-cell" scope="col">Motivo</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col">Cambio</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col">Stock resultante</th>
+                  <th class="data-table__head-cell" scope="col">Actor</th>
+                  <th class="data-table__head-cell" scope="col">Nota</th>
+                </tr>
+              </thead>
+              <tbody class="data-table__body--cards" data-admin-movements-body></tbody>
+              <template data-admin-movement-row>
+                <tr class="data-table__row data-table__row--card">
+                  <td class="data-table__cell data-table__cell--card data-table__cell--muted" data-label="Fecha" data-field="at"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--mono" data-label="SKU" data-field="sku"></td>
+                  <td class="data-table__cell data-table__cell--card" data-label="Motivo" data-field="reason"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--num data-table__cell--mono" data-label="Cambio" data-field="delta"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--num" data-label="Stock resultante" data-field="stockAfter"></td>
+                  <td class="data-table__cell data-table__cell--card" data-label="Actor" data-field="actor"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--wrap data-table__cell--muted" data-label="Nota" data-field="note"></td>
+                </tr>
+              </template>
+            </table>
+          </div>
+
+          <section class="empty-state" data-admin-empty="movimientos" hidden>
+            <svg class="icon empty-state__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M7 20V4M7 4 3.5 7.5M7 4l3.5 3.5M17 4v16M17 20l-3.5-3.5M17 20l3.5-3.5"/>
+            </svg>
+            <p class="empty-state__title">Sin movimientos</p>
+            <p>No hay movimientos que mostrar con los filtros actuales.</p>
+          </section>
+        </section>
+
+        <!-- ===== Precios ===== -->
+        <section class="view" id="precios" data-admin-view="precios" aria-labelledby="precios-title">
+          <header class="view__header">
+            <div class="view__heading">
+              <h2 class="view__title" id="precios-title">Precios</h2>
+              <p class="view__text">Edita el precio de venta de cada pieza. El margen se recalcula mientras escribes.</p>
+            </div>
+          </header>
+
+          <div class="table-scroll" role="region" aria-label="Tabla de precios" tabindex="0">
+            <table class="data-table data-table--cards">
+              <thead class="data-table__head--cards">
+                <tr>
+                  <th class="data-table__head-cell" scope="col">SKU</th>
+                  <th class="data-table__head-cell" scope="col">Pieza</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col">Costo</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col">Precio de venta</th>
+                  <th class="data-table__head-cell" scope="col">Margen</th>
+                  <th class="data-table__head-cell" scope="col">Guardar</th>
+                </tr>
+              </thead>
+              <tbody class="data-table__body--cards" data-admin-prices-body></tbody>
+              <template data-admin-price-row>
+                <tr class="data-table__row data-table__row--card">
+                  <td class="data-table__cell data-table__cell--card data-table__cell--mono" data-label="SKU" data-field="sku"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--wrap" data-label="Pieza" data-field="name"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--num data-table__cell--muted" data-label="Costo" data-field="cost"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--num" data-label="Precio de venta">
+                    <label class="price-field">
+                      <span class="visually-hidden">Precio de venta</span>
+                      <input class="control price-field__control" type="number" name="price" step="0.01" min="0" inputmode="decimal" data-admin-price-input>
+                    </label>
+                  </td>
+                  <td class="data-table__cell data-table__cell--card" data-label="Margen"><span class="margin-badge" data-field="margin"></span></td>
+                  <td class="data-table__cell data-table__cell--card" data-label="Acción">
+                    <span class="price-actions">
+                      <button class="btn btn--primary btn--small" type="button" data-action="price-save">Guardar</button>
+                      <output class="price-status" aria-live="polite" data-admin-price-status data-state="idle"></output>
+                    </span>
+                  </td>
+                </tr>
+              </template>
+            </table>
+          </div>
+
+          <section class="empty-state" data-admin-empty="precios" hidden>
+            <svg class="icon empty-state__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M3 12V4h8l10 10-8 8z"/>
+              <circle cx="7.5" cy="8.5" r="1.2"/>
+            </svg>
+            <p class="empty-state__title">Sin piezas</p>
+            <p>No hay piezas con precio que mostrar.</p>
+          </section>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ===== Diálogo: alta y edición de pieza ===== -->
+  <dialog class="dialog dialog--wide" data-admin-part-dialog aria-labelledby="part-dialog-title">
+    <form class="form dialog__panel" method="dialog" data-admin-part-form>
+      <header class="dialog__header">
+        <h2 class="dialog__title" id="part-dialog-title" data-admin-form-title></h2>
+      </header>
+
+      <div class="dialog__body form__body">
+        <fieldset class="fieldset">
+          <legend class="fieldset__legend">Identificación</legend>
+          <div class="form-grid">
+            <div class="form-field">
+              <label class="form-field__label" for="part-sku">SKU</label>
+              <input class="control control--mono" type="text" id="part-sku" name="sku" required autocomplete="off" autocapitalize="characters">
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="part-oem">Código OEM</label>
+              <input class="control control--mono" type="text" id="part-oem" name="oem" required autocomplete="off">
+            </div>
+            <div class="form-field form-grid__wide">
+              <label class="form-field__label" for="part-name">Nombre</label>
+              <input class="control" type="text" id="part-name" name="name" required autocomplete="off">
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="part-category">Categoría</label>
+              <select class="control" id="part-category" name="category" required>
+                <option value="Frenos">Frenos</option>
+                <option value="Motor">Motor</option>
+                <option value="Transmisión">Transmisión</option>
+                <option value="Suspensión">Suspensión</option>
+                <option value="Eléctrico">Eléctrico</option>
+                <option value="Carrocería">Carrocería</option>
+                <option value="Refrigeración">Refrigeración</option>
+                <option value="Interior">Interior</option>
+                <option value="Escape">Escape</option>
+                <option value="Llantas">Llantas</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="part-brand">Marca</label>
+              <input class="control" type="text" id="part-brand" name="brand" required autocomplete="off">
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend class="fieldset__legend">Compatibilidad</legend>
+          <div class="form-grid">
+            <div class="form-field form-grid__wide">
+              <label class="form-field__label" for="part-models">Modelos (separados por comas)</label>
+              <input class="control" type="text" id="part-models" name="models" autocomplete="off">
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="part-year-from">Año desde</label>
+              <input class="control" type="number" id="part-year-from" name="yearFrom" step="1" min="0" inputmode="numeric">
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="part-year-to">Año hasta</label>
+              <input class="control" type="number" id="part-year-to" name="yearTo" step="1" min="0" inputmode="numeric">
+            </div>
+            <div class="form-field form-grid__wide">
+              <label class="form-field__label" for="part-fitment">Ajuste</label>
+              <input class="control" type="text" id="part-fitment" name="fitment" autocomplete="off">
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend class="fieldset__legend">Origen y ubicación</legend>
+          <div class="form-grid">
+            <div class="form-field">
+              <label class="form-field__label" for="part-condition">Condición</label>
+              <select class="control" id="part-condition" name="condition" required>
+                <option value="Nuevo">Nuevo</option>
+                <option value="Usado">Usado</option>
+                <option value="Reacondicionado">Reacondicionado</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="part-origin">Origen</label>
+              <input class="control" type="text" id="part-origin" name="origin" required autocomplete="off">
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="part-supplier">Proveedor</label>
+              <input class="control" type="text" id="part-supplier" name="supplier" required autocomplete="off">
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="part-location">Ubicación en almacén</label>
+              <input class="control" type="text" id="part-location" name="location" autocomplete="off">
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend class="fieldset__legend">Existencias y precio</legend>
+          <div class="form-grid">
+            <div class="form-field">
+              <label class="form-field__label" for="part-stock">Stock</label>
+              <input class="control" type="number" id="part-stock" name="stock" step="1" min="0" value="0" inputmode="numeric">
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="part-in-transit">En tránsito</label>
+              <input class="control" type="number" id="part-in-transit" name="inTransit" step="1" min="0" value="0" inputmode="numeric">
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="part-min-stock">Stock mínimo</label>
+              <input class="control" type="number" id="part-min-stock" name="minStock" step="1" min="0" value="0" inputmode="numeric">
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="part-cost">Costo</label>
+              <input class="control" type="number" id="part-cost" name="cost" step="0.01" min="0" required inputmode="decimal">
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="part-price">Precio de venta</label>
+              <input class="control" type="number" id="part-price" name="price" step="0.01" min="0" required inputmode="decimal">
+            </div>
+          </div>
+        </fieldset>
+
+        <p class="form-error" role="alert" data-admin-form-error hidden></p>
+      </div>
+
+      <footer class="dialog__footer">
+        <button class="btn" type="button" data-action="dialog-close">Cancelar</button>
+        <button class="btn btn--primary" type="submit">
+          <span class="btn__spinner" aria-hidden="true"></span>
+          <span>Guardar</span>
+        </button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- ===== Diálogo: movimiento de stock ===== -->
+  <dialog class="dialog dialog--narrow" data-admin-stock-dialog aria-labelledby="stock-dialog-title">
+    <form class="form dialog__panel" method="dialog" data-admin-stock-form>
+      <header class="dialog__header">
+        <h2 class="dialog__title" id="stock-dialog-title">Movimiento de stock</h2>
+        <p class="dialog__subtitle" data-admin-stock-title></p>
+        <p class="dialog__subtitle">Stock actual: <strong class="stock-current" data-admin-stock-current></strong></p>
+      </header>
+
+      <div class="dialog__body form__body">
+        <input type="hidden" name="sku">
+
+        <fieldset class="segmented">
+          <legend class="visually-hidden">Tipo de movimiento</legend>
+          <label class="segmented__option">
+            <input class="segmented__input" type="radio" name="direction" value="in" checked>
+            <span class="segmented__text">
+              <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>
+              Entrada
+            </span>
+          </label>
+          <label class="segmented__option">
+            <input class="segmented__input" type="radio" name="direction" value="out">
+            <span class="segmented__text">
+              <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg>
+              Salida
+            </span>
+          </label>
+        </fieldset>
+
+        <div class="form-field">
+          <label class="form-field__label" for="stock-quantity">Cantidad</label>
+          <input class="control" type="number" id="stock-quantity" name="quantity" min="1" step="1" required inputmode="numeric">
+        </div>
+        <div class="form-field">
+          <label class="form-field__label" for="stock-reason">Motivo</label>
+          <select class="control" id="stock-reason" name="reason">
+            <option value="entrada">Entrada</option>
+            <option value="salida">Salida</option>
+            <option value="ajuste">Ajuste</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-field__label" for="stock-note">Nota (opcional)</label>
+          <input class="control" type="text" id="stock-note" name="note" maxlength="200" autocomplete="off">
+        </div>
+
+        <p class="form-error" role="alert" data-admin-form-error hidden></p>
+      </div>
+
+      <footer class="dialog__footer">
+        <button class="btn" type="button" data-action="dialog-close">Cancelar</button>
+        <button class="btn btn--primary" type="submit">
+          <span class="btn__spinner" aria-hidden="true"></span>
+          <span>Registrar</span>
+        </button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- ===== Diálogo: confirmación ===== -->
+  <dialog class="dialog dialog--narrow" data-admin-confirm-dialog aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
+    <section class="dialog__panel">
+      <header class="dialog__header">
+        <h2 class="dialog__title" id="confirm-dialog-title">Confirmar acción</h2>
+      </header>
+      <div class="dialog__body">
+        <p id="confirm-dialog-message" data-admin-confirm-message></p>
+      </div>
+      <footer class="dialog__footer">
+        <button class="btn" type="button" data-action="confirm-no">Cancelar</button>
+        <button class="btn btn--danger-solid" type="button" data-action="confirm-yes">Confirmar</button>
+      </footer>
+    </section>
+  </dialog>
+
+  <!-- ===== Avisos ===== -->
+  <div class="toasts" role="status" aria-live="polite" data-admin-toasts></div>
+  <template data-admin-toast>
+    <article class="toast">
+      <p class="toast__message" data-field="message"></p>
+    </article>
+  </template>
+
+  <script type="module" src="../js/admin/main.js"></script>
+</body>
+</html>

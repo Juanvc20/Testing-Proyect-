@@ -1,0 +1,139 @@
+/*
+  Diálogos nativos <dialog>. Apertura y cierre animados con @starting-style y
+  transition-behavior: allow-discrete; en navegadores sin soporte se muestran sin animación.
+*/
+.dialog {
+  inline-size: min(calc(100% - 2rem), 32rem);
+  max-block-size: min(90vh, 48rem);
+  max-block-size: min(90dvh, 48rem);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--admin-radius-lg);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--admin-shadow-lg);
+  opacity: 0;
+  transform: translateY(1rem) scale(.98);
+  transition: opacity var(--admin-dur) var(--admin-ease), transform var(--admin-dur) var(--admin-ease);
+  /* Versión con soporte de animación de salida; si el navegador no la entiende, se ignora la línea. */
+  transition: opacity var(--admin-dur) var(--admin-ease), transform var(--admin-dur) var(--admin-ease),
+    overlay var(--admin-dur) allow-discrete, display var(--admin-dur) allow-discrete;
+}
+
+.dialog--wide {
+  inline-size: min(calc(100% - 2rem), 46rem);
+}
+
+.dialog--narrow {
+  inline-size: min(calc(100% - 2rem), 26rem);
+}
+
+/* Excepción comentada: estado abierto del diálogo nativo y estilos iniciales de entrada. */
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  .dialog[open] {
+    opacity: 0;
+    transform: translateY(1rem) scale(.98);
+  }
+}
+
+.dialog::backdrop {
+  background: color-mix(in srgb, var(--header) 62%, transparent);
+  backdrop-filter: blur(.25rem);
+  opacity: 0;
+  transition: opacity var(--admin-dur) var(--admin-ease);
+  transition: opacity var(--admin-dur) var(--admin-ease), overlay var(--admin-dur) allow-discrete,
+    display var(--admin-dur) allow-discrete;
+}
+
+.dialog[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.dialog__panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  min-block-size: 0;
+}
+
+.dialog__header {
+  display: grid;
+  gap: .2rem;
+  padding: 1.25rem 1.5rem 1rem;
+  border-block-end: 1px solid var(--line);
+}
+
+.dialog__title {
+  font-size: 1.5rem;
+}
+
+.dialog__subtitle {
+  color: var(--muted);
+  font-size: .92rem;
+}
+
+.dialog__body {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 1.25rem;
+  min-block-size: 0;
+  padding: 1.25rem 1.5rem;
+  overflow-y: auto;
+}
+
+.dialog__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .625rem;
+  padding: 1rem 1.5rem;
+  border-block-start: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.stock-current {
+  display: inline-block;
+  padding: .1rem .6rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 29.99rem) {
+  .dialog__header,
+  .dialog__body,
+  .dialog__footer {
+    padding-inline: 1rem;
+  }
+
+  .dialog__footer {
+    flex-direction: column-reverse;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog,
+  .dialog::backdrop {
+    transition: none;
+    transform: none;
+  }
+}

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Acceso · Administración AutoCore</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/admin/admin-base.css">
+  <link rel="stylesheet" href="../css/admin/login.css">
+</head>
+<body>
+  <div class="login">
+    <header class="login__brand">
+      <a class="login__logo" href="/">
+        <svg class="icon login__logo-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="9"/>
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>
+        </svg>
+        <span>AutoCore</span>
+      </a>
+      <div class="login__intro">
+        <p class="eyebrow">Back-office</p>
+        <h1 class="login__title">Panel de administración</h1>
+        <p class="login__lead">Inventario, movimientos de stock y precios en un solo lugar.</p>
+      </div>
+      <p class="login__footnote">Acceso restringido a personal autorizado.</p>
+    </header>
+
+    <main class="login__main">
+      <section class="login-card" aria-labelledby="login-title">
+        <header class="login-card__header">
+          <h2 class="login-card__title" id="login-title">Iniciar sesión</h2>
+          <p class="login-card__text">Escribe tus credenciales de administrador.</p>
+        </header>
+
+        <form class="form" method="post" data-admin-login-form>
+          <div class="form__body">
+            <div class="form-field">
+              <label class="form-field__label" for="login-email">Usuario</label>
+              <input class="control" type="text" name="email" id="login-email" required autocomplete="username" autocapitalize="none" spellcheck="false">
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="login-password">Contraseña</label>
+              <input class="control" type="password" name="password" id="login-password" required autocomplete="current-password">
+            </div>
+          </div>
+          <p class="form-error" role="alert" data-admin-login-error hidden></p>
+          <button class="btn btn--primary btn--block" type="submit" data-admin-login-submit>
+            <span class="btn__spinner" aria-hidden="true"></span>
+            <span>Entrar</span>
+          </button>
+        </form>
+      </section>
+      <a class="login__back" href="/">Volver a la tienda</a>
+    </main>
+  </div>
+  <script type="module" src="../js/admin/login.js"></script>
+</body>
+</html>

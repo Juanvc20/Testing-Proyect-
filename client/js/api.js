@@ -1,0 +1,54 @@
+/** Cliente de la API REST. Un solo lugar para URLs, JSON y errores. */
+
+export class ApiError extends Error {
+  constructor(message, status, details) {
+    super(message);
+    this.status = status;
+    this.details = details;
+  }
+}
+
+async function request(path, { method = 'GET', body } = {}) {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = Array.isArray(data.details) ? `: ${data.details.join('; ')}` : '';
+    throw new ApiError((data.error || `Error ${res.status}`) + detail, res.status, data.details);
+  }
+  return data;
+}
+
+const query = (params = {}) => {
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null));
+  return q.toString() ? `?${q}` : '';
+};
+
+export const api = {
+  categories: () => request('/categories'),
+  vehicles: () => request('/vehicles'),
+  origins: () => request('/origins'),
+
+  parts: (filters) => request(`/parts${query(filters)}`),
+  part: (sku) => request(`/parts/${encodeURIComponent(sku)}`),
+  createPart: (part) => request('/parts', { method: 'POST', body: part }),
+  updatePart: (sku, part) => request(`/parts/${encodeURIComponent(sku)}`, { method: 'PUT', body: part }),
+  deletePart: (sku) => request(`/parts/${encodeURIComponent(sku)}`, { method: 'DELETE' }),
+
+  inventorySummary: () => request('/inventory/summary'),
+
+  orders: () => request('/orders'),
+  placeOrder: (order) => request('/orders', { method: 'POST', body: order }),
+
+  requisition: () => request('/requisition/today'),
+  createRequest: (r) => request('/requisition/requests', { method: 'POST', body: r }),
+  setRequestStatus: (id, status) => request(`/requisition/requests/${id}`, { method: 'PATCH', body: { status } }),
+
+  complaints: () => request('/complaints'),
+  createComplaint: (c) => request('/complaints', { method: 'POST', body: c }),
+  setComplaintStatus: (id, status) => request(`/complaints/${id}`, { method: 'PATCH', body: { status } }),
+};

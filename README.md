@@ -1,0 +1,56 @@
+# AutoCore
+
+Tienda de autopartes nuevas, usadas, reacondicionadas e importadas para cualquier marca, con panel administrativo de inventario, requisa diaria y quejas.
+
+## Arrancar
+```powershell
+npm install
+npm run admin:setup   # una sola vez, lo ejecuta el dueño: crea .env con el correo y la contraseña del administrador
+npm run dev           # http://localhost:3000 (se reinicia al cambiar server/src)
+npm test              # tests de dominio, servicios, autenticación y rutas
+npm run seed          # reinicia los datos de ejemplo (borra server/data/db.json)
+```
+Requiere Node.js 20 o superior (se probó con Node.js 26).
+
+`npm run admin:setup` pide el correo y la contraseña (mínimo 10 caracteres, sin eco en pantalla) y guarda en `.env` solo el hash de la contraseña. `.env` está en `.gitignore`; `.env.example` explica cada variable. Sin `.env`, el login responde que el administrador no está configurado. Si no defines `SESSION_SECRET`, las sesiones se pierden al reiniciar el servidor.
+
+## Dónde está cada cosa
+| Ruta | Para quién | Qué hace |
+|---|---|---|
+| `/#tienda`, `/#catalogo`, `/#carrito` | Cliente | Buscador por vehículo, catálogo, carrito y compra. Stock y precio se actualizan en vivo |
+| `/admin/login.html` | Administrador | Inicio de sesión (un solo administrador) |
+| `/admin/` | Administrador | Panel lateral con **Inventario** (alta, edición, baja, entradas y salidas de stock), **Movimientos** (historial) y **Precios** (edición de precios con margen) |
+| `/#inventario`, `/#requisa`, `/#quejas` | Administrador | Vistas anteriores de la tienda. Sin sesión muestran un aviso con enlace al login |
+
+## Qué hace el stock
+Todo cambio de stock deja un movimiento (`entrada`, `salida`, `ajuste`, `venta`, `alta`, `baja`) con fecha, cantidad, stock resultante y quién lo hizo. El stock nunca queda negativo. Las ventas de clientes también generan su movimiento. Cada cambio de stock o precio se emite en vivo por `GET /api/events` (SSE) y la tienda lo refleja sin recargar.
+
+## Arquitectura
+```
+server/src/
+  domain/        reglas de negocio puras (pieza, movimiento de stock, requisa, queja, pedido) — sin Express ni disco
+  repositories/  JsonStore (archivo JSON, escritura atómica, transacciones) + repositorio genérico
+  services/      casos de uso: catálogo, inventario, stock, ventas, requisa, quejas, autenticación, bus de eventos
+  http/          rutas, controladores delgados, sesión, guardia de /admin/, SSE y manejo central de errores
+  app.js         raíz de composición: conecta repositorios → servicios → rutas
+client/
+  index.html, css/   tienda (diseño congelado: tokens, base, layout, componentes)
+  js/                router por hash, cliente de API, carrito, vistas y live.js (actualización en vivo)
+  admin/             HTML del login y del panel
+  css/admin/         estilos del panel
+  js/admin/          lógica del panel, enlazada al HTML por atributos data-*
+docs/
+  CONTRACT.md        contrato entre servidor, JS y HTML del panel
+  PLAN-ADMIN.md      plan por fases del panel administrativo
+  QA-REPORT.md, QA-REPORT-REGRESION.md   informes de auditoría
+```
+Las dependencias apuntan hacia adentro: `http → services → domain`. Para pasar a SQLite o PostgreSQL basta con escribir repositorios con los mismos métodos y cambiarlos en `repositories/index.js`.
+
+## API
+Públicas: `GET /api/categories` · `GET /api/vehicles` · `GET /api/origins` · `GET /api/parts` y `GET /api/parts/:sku` (vista pública, sin costo, margen ni proveedor) · `POST /api/orders` (compra) · `GET /api/events` (SSE) · `GET /api/health`
+
+Con sesión de administrador (401 sin ella): `POST /api/parts` · `PUT|DELETE /api/parts/:sku` · `POST /api/parts/:sku/stock` · `PATCH /api/parts/:sku/price` · `GET /api/movements` · `GET /api/inventory/summary` · `GET /api/orders` · `GET /api/orders/:id` · `GET|POST /api/complaints` · `PATCH /api/complaints/:id` · `GET /api/requisition/today` · `GET|POST /api/requisition/requests` · `PATCH /api/requisition/requests/:id` · `GET /api/admin/me`. Con sesión, `GET /api/parts*` devuelve la vista completa.
+
+Sesión: `POST /api/admin/login` · `POST /api/admin/logout`.
+
+Los datos de `server/data/seed.json` son de ejemplo.

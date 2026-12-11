@@ -1,0 +1,62 @@
+import express from 'express';
+import { createRepositories } from './repositories/index.js';
+import { CatalogService } from './services/catalogService.js';
+import { InventoryService } from './services/inventoryService.js';
+import { OrderService } from './services/orderService.js';
+import { RequisitionService } from './services/requisitionService.js';
+import { ComplaintService } from './services/complaintService.js';
+import { StockService } from './services/stockService.js';
+import { StockLedger } from './services/stockLedger.js';
+import { AuthService } from './services/authService.js';
+import { EventBus } from './services/eventBus.js';
+import { createApiRouter } from './http/routes.js';
+import { createSessionMiddleware } from './http/middleware/session.js';
+import { securityHeaders } from './http/middleware/securityHeaders.js';
+import { requireSameOrigin } from './http/middleware/sameOrigin.js';
+import { createAdminPageGuard } from './http/middleware/adminPages.js';
+import { notFound, errorHandler } from './http/middleware/errors.js';
+
+/**
+ * Raíz de composición: el único lugar donde se conectan las piezas.
+ * `admin` trae { adminEmail, passwordHash, sessionSecret } (ver config.js).
+ */
+export function createServices(store, { clock, admin } = {}) {
+  const repos = createRepositories(store);
+  const events = new EventBus();
+  const ledger = new StockLedger({ ...repos, events, clock });
+  return {
+    events,
+    auth: new AuthService({ ...admin, clock }),
+    catalog: new CatalogService(repos),
+    inventory: new InventoryService({ ...repos, ledger, events, clock }),
+    stock: new StockService({ ...repos, ledger, events, clock }),
+    orders: new OrderService({ ...repos, ledger, clock }),
+    requisition: new RequisitionService({ ...repos, clock }),
+    complaints: new ComplaintService({ ...repos, clock }),
+  };
+}
+
+export function createApp({ store, clientDir, clock, admin, heartbeatMs }) {
+  const app = express();
+  const services = createServices(store, { clock, admin });
+  const session = createSessionMiddleware(services.auth);
+
+  app.disable('x-powered-by');
+  app.use(securityHeaders);
+  app.use(session.attachAdmin);
+  app.use('/api', requireSameOrigin);
+  app.use(express.json({ limit: '100kb' }));
+
+  app.use('/api', createApiRouter(services, { requireAdmin: session.requireAdmin, heartbeatMs }));
+  app.use('/api', notFound);
+
+  if (clientDir) {
+    // Ninguna página declara icono: el navegador pide /favicon.ico por su cuenta y recibía un 404 en la consola.
+    app.get('/favicon.ico', (req, res) => res.status(204).end());
+    app.use(createAdminPageGuard());
+    app.use(express.static(clientDir, { extensions: ['html'] }));
+  }
+
+  app.use(errorHandler);
+  return app;
+}

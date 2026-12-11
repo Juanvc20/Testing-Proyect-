@@ -1,0 +1,107 @@
+/* Avisos (toasts) e indicador de conexión en vivo. */
+.toasts {
+  position: fixed;
+  inset-block-end: max(1rem, env(safe-area-inset-bottom, 0px));
+  inset-inline-end: max(1rem, env(safe-area-inset-right, 0px));
+  z-index: 60;
+  display: grid;
+  gap: .5rem;
+  inline-size: min(24rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+@keyframes admin-toast-in {
+  from { opacity: 0; transform: translateY(.75rem) scale(.97); }
+}
+
+.toast {
+  padding: .75rem 1rem;
+  border: 1px solid var(--line);
+  border-inline-start: .3rem solid var(--ok);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--admin-shadow-lg);
+  pointer-events: auto;
+  animation: admin-toast-in var(--admin-dur-slow) var(--admin-ease);
+}
+
+.toast__message {
+  margin: 0;
+  font-size: .92rem;
+  font-weight: 500;
+}
+
+/* Los avisos de error llevan data-state="error". */
+.toast[data-state="error"] {
+  border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
+  border-inline-start-color: var(--bad);
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+/* Indicador de conexión: el punto lo dibuja ::before; el texto lo escribe el JS. */
+.live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .25rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color var(--admin-dur) var(--admin-ease), border-color var(--admin-dur) var(--admin-ease);
+}
+
+.live-status:empty {
+  display: none;
+}
+
+.live-status::before {
+  content: "";
+  flex: none;
+  inline-size: .55rem;
+  block-size: .55rem;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+@keyframes admin-pulse {
+  50% { box-shadow: 0 0 0 .3rem transparent; }
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent); }
+}
+
+.live-status[data-state="online"] {
+  color: var(--ok);
+}
+
+.live-status[data-state="online"]::before {
+  background: var(--ok);
+  animation: admin-pulse 2s ease-out infinite;
+}
+
+.live-status[data-state="offline"] {
+  border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
+  color: var(--bad);
+}
+
+.live-status[data-state="offline"]::before {
+  background: var(--bad);
+}
+
+@media (max-width: 39.99rem) {
+  .toasts {
+    inset-inline: 1rem;
+    inline-size: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .live-status[data-state="online"]::before {
+    animation: none;
+  }
+}

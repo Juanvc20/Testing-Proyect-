@@ -1,0 +1,330 @@
+/*
+  Base del panel administrativo: variables propias, transición entre páginas,
+  botones, formularios y utilidades. Solo usa los colores de ../tokens.css.
+  Las variables de este archivo son nuevas (prefijo --admin-): no redefinen ninguna existente.
+*/
+:root {
+  --admin-dur: .22s;
+  --admin-dur-slow: .4s;
+  --admin-ease: cubic-bezier(.2, .7, .2, 1);
+  --admin-radius-lg: .75rem;
+  --admin-sidebar-w: 15rem;
+  --admin-rail-w: 4.25rem;
+  --admin-shadow-lg: 0 .5rem 2rem color-mix(in srgb, var(--header) 28%, transparent);
+  --admin-focus-ring: 0 0 0 .1875rem color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+/*
+  D-13: @view-transition { navigation: auto } (fundido entre login y panel) se retiró: en Chromium
+  provocaba "InvalidStateError: Page already revealed" en consola en cada navegación (la página
+  navega con location.assign tras un fetch). Las animaciones de entrada de cada página siguen.
+*/
+
+@keyframes admin-fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes admin-rise-in {
+  from { opacity: 0; transform: translateY(.75rem); }
+}
+
+@keyframes admin-spin {
+  to { transform: rotate(1turn); }
+}
+
+/* ---------- Botones ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  padding: .55rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--surface);
+  color: var(--fg);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--admin-dur) var(--admin-ease), border-color var(--admin-dur) var(--admin-ease),
+    color var(--admin-dur) var(--admin-ease), transform var(--admin-dur) var(--admin-ease), box-shadow var(--admin-dur) var(--admin-ease);
+}
+
+.btn:hover {
+  border-color: var(--muted);
+  background: var(--surface-2);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn--primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn--primary:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  filter: brightness(1.1);
+}
+
+.btn--ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.btn--ghost:hover {
+  border-color: transparent;
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.btn--danger {
+  color: var(--bad);
+}
+
+.btn--danger:hover {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+.btn--danger-solid {
+  border-color: var(--bad);
+  background: var(--bad);
+  color: var(--surface);
+}
+
+.btn--danger-solid:hover {
+  border-color: var(--bad);
+  background: var(--bad);
+  color: var(--surface);
+  filter: brightness(1.1);
+}
+
+.btn--small {
+  padding: .3rem .65rem;
+  font-size: .85rem;
+}
+
+.btn--block {
+  inline-size: 100%;
+}
+
+.icon {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon--small {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+/* Indicador de carga: solo se ve mientras el formulario está ocupado. */
+.btn__spinner {
+  display: none;
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  border: .15em solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: admin-spin .7s linear infinite;
+}
+
+/* Excepción comentada: estado de formulario ocupado (aria-busy) del apartado 5.6. */
+.form[aria-busy="true"] .btn__spinner {
+  display: inline-block;
+}
+
+.form[aria-busy="true"] .form__body {
+  opacity: .6;
+  pointer-events: none;
+}
+
+/* ---------- Formularios ---------- */
+.form {
+  display: grid;
+  gap: 1rem;
+}
+
+.form__body {
+  display: grid;
+  gap: 1rem;
+  transition: opacity var(--admin-dur) var(--admin-ease);
+}
+
+.form-field {
+  display: grid;
+  gap: .3rem;
+  min-inline-size: 0;
+}
+
+.form-field__label {
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 600;
+}
+
+.control {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: .55rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: .95rem;
+  transition: border-color var(--admin-dur) var(--admin-ease), box-shadow var(--admin-dur) var(--admin-ease);
+}
+
+.control:hover {
+  border-color: var(--muted);
+}
+
+.control:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: var(--admin-focus-ring);
+}
+
+.control:read-only {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.control--mono {
+  font-family: var(--f-mono);
+  font-size: .88rem;
+}
+
+.fieldset {
+  display: grid;
+  gap: .75rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fieldset__legend {
+  padding: 0;
+  margin-block-end: .5rem;
+  color: var(--muted);
+  font-size: .74rem;
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: .75rem;
+}
+
+.form-grid__wide {
+  grid-column: 1 / -1;
+}
+
+.form-error {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+  margin: 0;
+  padding: .65rem .85rem;
+  border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--bad-bg);
+  color: var(--bad);
+  font-size: .9rem;
+  font-weight: 500;
+  animation: admin-fade-in var(--admin-dur) var(--admin-ease);
+}
+
+/* Control segmentado (radios Entrada / Salida). */
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .25rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: .25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.segmented__legend {
+  padding: 0;
+}
+
+.segmented__option {
+  position: relative;
+  display: grid;
+}
+
+.segmented__input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segmented__text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  padding: .5rem .75rem;
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--muted);
+  font-weight: 600;
+  transition: background-color var(--admin-dur) var(--admin-ease), color var(--admin-dur) var(--admin-ease), box-shadow var(--admin-dur) var(--admin-ease);
+}
+
+.segmented__input:hover + .segmented__text {
+  color: var(--fg);
+}
+
+/* Excepción comentada: estados :checked y :focus-visible de un radio oculto. */
+.segmented__input:checked + .segmented__text {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow);
+}
+
+.segmented__input:focus-visible + .segmented__text {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn:active {
+    transform: none;
+  }
+
+  .btn__spinner {
+    animation: none;
+  }
+}
