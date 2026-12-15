@@ -3,3 +3,6 @@ server/data/db.json
 server/data/*.tmp
 .env
 server/data/revoked-sessions.json
+
+# Credenciales locales (nunca se suben)
+*.local.txt
