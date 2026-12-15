@@ -18,6 +18,8 @@ export const config = Object.freeze({
   // Número de proxies de confianza delante del servidor (0 = ninguno). En Render: TRUST_PROXY=1.
   trustProxy: Number(process.env.TRUST_PROXY) || false,
   dataFile,
+  // Con DATABASE_URL los datos viven en PostgreSQL; sin ella, en el archivo JSON (modo local).
+  databaseUrl: process.env.DATABASE_URL || null,
   // Sesiones cerradas (solo jti y caducidad). Por defecto, al lado de DATA_FILE.
   revokedFile: process.env.REVOKED_FILE || path.join(path.dirname(dataFile), 'revoked-sessions.json'),
   seedFile: path.join(root, 'server', 'data', 'seed.json'),

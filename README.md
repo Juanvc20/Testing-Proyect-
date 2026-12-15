@@ -15,7 +15,14 @@ Requiere Node.js 20 o superior (se probó con Node.js 26).
 `npm run admin:setup` pide el correo y la contraseña (mínimo 10 caracteres, sin eco en pantalla) y guarda en `.env` solo el hash de la contraseña. `.env` está en `.gitignore`; `.env.example` explica cada variable. Sin `.env`, el login responde que el administrador no está configurado. Si no defines `SESSION_SECRET`, las sesiones se pierden al reiniciar el servidor.
 
 ## Despliegue en Render
-`render.yaml` describe el servicio (Node, `npm start`, disco persistente en `/var/data`). En Render: **New → Blueprint**, elige este repositorio y rellena las tres variables secretas: `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` y `SESSION_SECRET`. Para obtenerlas, ejecuta `npm run admin:setup` en tu equipo y copia esos tres valores desde el `.env` generado (nunca subas el `.env`). Con `TRUST_PROXY=1` el límite de intentos de login cuenta por cliente y no por IP del proxy. El disco exige un plan de pago; sin disco, los datos vuelven al ejemplo con cada despliegue.
+`render.yaml` describe el servicio (Node, `npm start`) y una base de datos PostgreSQL de Render, cuya URL se conecta sola como `DATABASE_URL`. En Render: **New → Blueprint**, elige este repositorio y rellena las tres variables secretas: `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` y `SESSION_SECRET`. Para obtenerlas, ejecuta `npm run admin:setup` en tu equipo y copia esos tres valores desde el `.env` generado (nunca subas el `.env`). Con `TRUST_PROXY=1` el límite de intentos de login cuenta por cliente y no por IP del proxy. Revisa en Render los límites y la caducidad del plan de la base de datos antes de depender de ella.
+
+## Base de datos (Etapa 3)
+- **Con `DATABASE_URL`** los datos viven en PostgreSQL (tablas `documents`, `counters` y `meta`, creadas solas al arrancar). **Sin ella** se usa el archivo JSON, como en desarrollo local.
+- **Primer arranque con una base vacía:** se copian los datos de `DATA_FILE` si ese archivo existe (tu `db.json` anterior) y, para lo que falte, del seed. Una colección ya inicializada no se vuelve a sembrar.
+- **Una sola instancia escribe a la vez.** Los datos se mantienen en memoria y cada transacción se guarda en PostgreSQL de forma atómica. Un cerrojo de PostgreSQL hace que una segunda instancia espere (hasta 60 s) a que la primera se cierre, lo que cubre los despliegues con relevo. No escales a varias réplicas simultáneas.
+- **Railway:** añade el servicio PostgreSQL y, en las variables de la aplicación, define `DATABASE_URL` como referencia a la del servicio de base de datos.
+- Las sesiones cerradas (`revoked-sessions.json`) siguen en un archivo: sin disco persistente se pierden al redesplegar y una cookie cerrada vuelve a valer hasta que caduque (8 h).
 
 ## Dónde está cada cosa
 | Ruta | Para quién | Qué hace |
