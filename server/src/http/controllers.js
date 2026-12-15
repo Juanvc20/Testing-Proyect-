@@ -63,3 +63,12 @@ export const complaintController = (complaints) => ({
   create: async (req, res) => res.status(201).json(await complaints.open(req.body)),
   update: async (req, res) => res.json(await complaints.changeStatus(req.params.id.toUpperCase(), req.body?.status)),
 });
+
+export const usedVehicleController = (usedVehicles) => ({
+  list: (req, res) => res.json(usedVehicles.list(req.query, { admin: isAdmin(res) })),
+  get: (req, res) => res.json(usedVehicles.get(req.params.sku.toUpperCase(), { admin: isAdmin(res) })),
+  create: async (req, res) => res.status(201).json(await usedVehicles.create(req.body)),
+  update: async (req, res) => res.json(await usedVehicles.update(req.params.sku.toUpperCase(), req.body)),
+  changeStatus: async (req, res) => res.json(await usedVehicles.changeStatus(req.params.sku.toUpperCase(), req.body?.status)),
+  remove: async (req, res) => { await usedVehicles.remove(req.params.sku.toUpperCase()); res.status(204).end(); },
+});

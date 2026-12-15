@@ -209,3 +209,15 @@ Defectos asignados: D-02, D-03, D-06 (lado HTML y CSS), D-09 (estilos), D-13, D-
 
 ### 9.4 Fuera de este ciclo (quedan pendientes y se reportan)
 D-17 parcial, el selector de `D-19` si exige romper la regla de estado por fila, comportamiento sin `@starting-style` en navegadores antiguos, `prefers-reduced-motion` no verificado en vivo, y todo lo marcado NO VERIFICADO en el informe.
+
+## 10. Etapa 2: vehículos usados
+
+- Prefijo `/api/used-vehicles` (`/api/vehicles` sigue siendo el buscador de compatibilidad de piezas). Colección `usedVehicles`, SKU `VH-0001` vía `nextId('VH')`.
+- Registro: `{ sku, brand, model, year, mileage, price, description, status, createdAt, updatedAt }`. `status` ∈ `disponible` | `reservado` | `vendido`.
+- Públicas: `GET /api/used-vehicles` y `GET /api/used-vehicles/:sku`. **Vista pública**: solo `disponible` y `reservado`, campos `{ sku, brand, model, year, mileage, price, description, status }` (sin fechas). Un vendido no se lista y su SKU da 404. Con sesión: todos los estados y todos los campos.
+- Con sesión (401 `"Inicia sesión para continuar"` sin ella): `POST /api/used-vehicles`, `PUT /api/used-vehicles/:sku` (reemplazo; conserva SKU, estado si no viene y `createdAt`), `PATCH /api/used-vehicles/:sku/status` con `{ status }`, `DELETE /api/used-vehicles/:sku` (204).
+- Validación (400): año entero entre 1950 y el año actual + 1; `mileage` entero ≥ 0; `price` número > 0; `brand` (≤ 40), `model` (≤ 60) y `description` (≤ 1000) no vacíos; estado permitido. Los números deben llegar como número JSON, no como texto.
+- Filtros de lectura: `brand`, `minYear`, `maxYear`, `minPrice`, `maxPrice`, `q`, `status` (público: solo `disponible`/`reservado`). Número o estado inválido: 400.
+- Evento SSE nuevo `usedVehicle.changed`: `{ reason: "created" | "updated" | "status" | "removed", sku, at }`, igual para público y administrador, sin datos internos.
+- `JsonStore.load` completa desde el seed las colecciones (y contadores) que falten en un `db.json` existente, sin modificar las que ya están. Tests en `server/tests/usedVehicles.test.js`.
+- Panel: vista `#vehiculos` (`data-admin-view="vehiculos"`) con ganchos `data-admin-vehicles-search`, `data-admin-vehicles-status-filter`, `data-admin-vehicles-body`, `template[data-admin-vehicle-row]`, `data-admin-vehicle-status` (selector de estado por fila), `data-action="vehicle-new|vehicle-edit|vehicle-delete"` y `dialog[data-admin-vehicle-dialog]` con `form[data-admin-vehicle-form]` (campos `brand`, `model`, `year`, `mileage`, `price`, `status`, `description`).

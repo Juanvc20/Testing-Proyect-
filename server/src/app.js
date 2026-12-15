@@ -7,6 +7,7 @@ import { RequisitionService } from './services/requisitionService.js';
 import { ComplaintService } from './services/complaintService.js';
 import { StockService } from './services/stockService.js';
 import { StockLedger } from './services/stockLedger.js';
+import { UsedVehicleService } from './services/usedVehicleService.js';
 import { AuthService } from './services/authService.js';
 import { EventBus } from './services/eventBus.js';
 import { createApiRouter } from './http/routes.js';
@@ -33,6 +34,7 @@ export function createServices(store, { clock, admin } = {}) {
     orders: new OrderService({ ...repos, ledger, clock }),
     requisition: new RequisitionService({ ...repos, clock }),
     complaints: new ComplaintService({ ...repos, clock }),
+    usedVehicles: new UsedVehicleService({ ...repos, events, clock }),
   };
 }
 

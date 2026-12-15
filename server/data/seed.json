@@ -1,5 +1,5 @@
 {
-  "meta": { "counters": { "PD": 20880, "QJ": 485, "SC": 3 }, "note": "Datos de ejemplo. Reemplazar con el inventario real." },
+  "meta": { "counters": { "PD": 20880, "QJ": 485, "SC": 3, "VH": 6 }, "note": "Datos de ejemplo. Reemplazar con el inventario real." },
   "parts": [
     {"sku":"AC-BRK-0142","oem":"04465-02220","name":"Pastillas de freno delanteras cerámicas","category":"Frenos","brand":"Toyota","models":["Corolla"],"yearFrom":2014,"yearTo":2019,"fitment":"Corolla 2014–2019","condition":"Nuevo","origin":"Japón","stock":24,"inTransit":0,"sold":31,"minStock":6,"location":"A-03-2","cost":18.5,"price":42,"supplier":"Akebono","featured":true},
     {"sku":"AC-BRK-0177","oem":"34116860242","name":"Disco de freno ventilado 330 mm","category":"Frenos","brand":"BMW","models":["Serie 3"],"yearFrom":2012,"yearTo":2018,"fitment":"Serie 3 F30 2012–2018","condition":"Nuevo","origin":"Alemania","stock":8,"inTransit":0,"sold":6,"minStock":4,"location":"A-03-5","cost":54,"price":119,"supplier":"Brembo","featured":true},
@@ -55,5 +55,13 @@
     {"id":"SC-0001","name":"Faro trasero izquierdo","vehicle":"Tesla Model 3 2018–2023","quantity":3,"timesRequested":3,"estimatedCost":240,"estimatedPrice":520,"supplier":"Cotizar · EE. UU.","priority":"Alta","status":"Pendiente","createdAt":"2026-11-30T09:00:00.000Z"},
     {"id":"SC-0002","name":"Turbocompresor 1.6T","vehicle":"Hyundai Tucson 2019–2021","quantity":1,"timesRequested":1,"estimatedCost":610,"estimatedPrice":1290,"supplier":"Cotizar · Corea del Sur","priority":"Baja","status":"Pendiente","createdAt":"2026-11-30T11:30:00.000Z"},
     {"id":"SC-0003","name":"Kit de distribución 1.6","vehicle":"Renault Duster 2012–2020","quantity":5,"timesRequested":2,"estimatedCost":95,"estimatedPrice":210,"supplier":"Cotizar · Francia / Brasil","priority":"Media","status":"Pendiente","createdAt":"2026-11-30T15:10:00.000Z"}
+  ],
+  "usedVehicles": [
+    {"sku":"VH-0001","brand":"Toyota","model":"Corolla","year":2017,"mileage":68400,"price":12900,"description":"Sedán compacto, un solo dueño, mantenimiento al día en agencia. Aire acondicionado y cámara de reversa.","status":"disponible","createdAt":"2026-01-11T15:00:00.000Z","updatedAt":"2026-01-11T15:00:00.000Z"},
+    {"sku":"VH-0002","brand":"Honda","model":"CR-V","year":2015,"mileage":92300,"price":14500,"description":"SUV familiar con tracción total, interior de tela en buen estado y llantas nuevas.","status":"disponible","createdAt":"2026-02-12T15:00:00.000Z","updatedAt":"2026-02-12T15:00:00.000Z"},
+    {"sku":"VH-0003","brand":"Ford","model":"F-150","year":2012,"mileage":131800,"price":15900,"description":"Camioneta de cabina doble con motor V8, enganche de remolque y caja con protector.","status":"reservado","createdAt":"2026-03-13T15:00:00.000Z","updatedAt":"2026-03-13T15:00:00.000Z"},
+    {"sku":"VH-0004","brand":"Nissan","model":"Sentra","year":2019,"mileage":41200,"price":13200,"description":"Transmisión automática, pantalla táctil con Bluetooth, sin accidentes reportados.","status":"disponible","createdAt":"2026-04-14T15:00:00.000Z","updatedAt":"2026-04-14T15:00:00.000Z"},
+    {"sku":"VH-0005","brand":"BMW","model":"Serie 3","year":2014,"mileage":104700,"price":11800,"description":"Sedán de lujo con asientos de cuero y techo corredizo. Servicio completo recién hecho.","status":"disponible","createdAt":"2026-05-15T15:00:00.000Z","updatedAt":"2026-05-15T15:00:00.000Z"},
+    {"sku":"VH-0006","brand":"Chevrolet","model":"Silverado","year":2010,"mileage":158900,"price":9800,"description":"Pickup de trabajo, cabina sencilla, motor 5.3 L. Ideal para carga; pintura con detalles menores.","status":"vendido","createdAt":"2026-06-16T15:00:00.000Z","updatedAt":"2026-06-16T15:00:00.000Z"}
   ]
 }

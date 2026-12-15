@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-const EMPTY_DB = () => ({ meta: { counters: {} }, parts: [], orders: [], complaints: [], requests: [], movements: [] });
+const EMPTY_DB = () => ({ meta: { counters: {} }, parts: [], orders: [], complaints: [], requests: [], movements: [], usedVehicles: [] });
 
 /**
  * Almacén de documentos respaldado por un archivo JSON.
@@ -21,17 +21,28 @@ export class JsonStore {
     if (initialData) this.#data = { ...EMPTY_DB(), ...structuredClone(initialData) };
   }
 
-  /** Carga el archivo; si no existe, lo crea a partir de `seedFile`. */
+  /**
+   * Carga el archivo; si no existe, lo crea a partir de `seedFile`.
+   * Si existe pero le faltan colecciones que el seed sí trae (p. ej. `usedVehicles` en una base
+   * creada antes de la Etapa 2), se completan desde el seed sin tocar las colecciones existentes.
+   */
   async load({ seedFile } = {}) {
     if (!this.#filePath) return this;
+    let raw;
     try {
-      this.#data = { ...EMPTY_DB(), ...JSON.parse(await fs.readFile(this.#filePath, 'utf8')) };
+      raw = await fs.readFile(this.#filePath, 'utf8');
     } catch (err) {
       if (err.code !== 'ENOENT') throw err;
       const seed = seedFile ? JSON.parse(await fs.readFile(seedFile, 'utf8')) : {};
       this.#data = { ...EMPTY_DB(), ...seed };
       await this.#persist();
+      return this;
     }
+    const stored = JSON.parse(raw);
+    const seed = seedFile ? JSON.parse(await fs.readFile(seedFile, 'utf8')) : {};
+    const { data, completed } = completeMissingCollections(stored, seed);
+    this.#data = { ...EMPTY_DB(), ...data };
+    if (completed.length > 0) await this.#persist();
     return this;
   }
 
@@ -85,4 +96,22 @@ export class JsonStore {
     });
     return this.#writeQueue;
   }
+}
+
+/**
+ * Devuelve una copia de `stored` con las colecciones (arreglos) que le faltan y que `seed` trae.
+ * Los contadores de id que el archivo no tiene también se toman del seed. Nada de lo existente se modifica.
+ * @returns {{ data: object, completed: string[] }} `completed` lista las colecciones añadidas.
+ */
+function completeMissingCollections(stored, seed) {
+  const completed = Object.keys(seed).filter((name) => Array.isArray(seed[name]) && !(name in stored));
+  if (completed.length === 0) return { data: stored, completed };
+  const data = { ...stored };
+  for (const name of completed) data[name] = structuredClone(seed[name]);
+  const counters = { ...(stored.meta?.counters ?? {}) };
+  for (const [prefix, value] of Object.entries(seed.meta?.counters ?? {})) {
+    if (!(prefix in counters)) counters[prefix] = value;
+  }
+  data.meta = { ...(stored.meta ?? {}), counters };
+  return { data, completed };
 }

@@ -3,7 +3,7 @@ import { asyncHandler as h } from './middleware/errors.js';
 import { createEventStreamHandler } from './sse.js';
 import {
   authController, catalogController, inventoryController, stockController, orderController,
-  requisitionController, complaintController,
+  requisitionController, complaintController, usedVehicleController,
 } from './controllers.js';
 
 /**
@@ -19,6 +19,7 @@ export function createApiRouter(services, { requireAdmin, heartbeatMs } = {}) {
   const orders = orderController(services.orders);
   const requisition = requisitionController(services.requisition);
   const complaints = complaintController(services.complaints);
+  const usedVehicles = usedVehicleController(services.usedVehicles);
 
   api.get('/health', (req, res) => res.json({ ok: true }));
 
@@ -56,6 +57,14 @@ export function createApiRouter(services, { requireAdmin, heartbeatMs } = {}) {
   api.get('/complaints', requireAdmin, h(complaints.list));
   api.post('/complaints', requireAdmin, h(complaints.create));
   api.patch('/complaints/:id', requireAdmin, h(complaints.update));
+
+  // Etapa 2: vehículos usados. (`/vehicles` es el buscador de compatibilidad de piezas, otra cosa.)
+  api.get('/used-vehicles', h(usedVehicles.list));
+  api.get('/used-vehicles/:sku', h(usedVehicles.get));
+  api.post('/used-vehicles', requireAdmin, h(usedVehicles.create));
+  api.put('/used-vehicles/:sku', requireAdmin, h(usedVehicles.update));
+  api.patch('/used-vehicles/:sku/status', requireAdmin, h(usedVehicles.changeStatus));
+  api.delete('/used-vehicles/:sku', requireAdmin, h(usedVehicles.remove));
 
   return api;
 }

@@ -39,6 +39,10 @@ export const api = {
   updatePart: (sku, part) => request(`/parts/${encodeURIComponent(sku)}`, { method: 'PUT', body: part }),
   deletePart: (sku) => request(`/parts/${encodeURIComponent(sku)}`, { method: 'DELETE' }),
 
+  // Etapa 2: vehículos usados de segunda mano (distinto de `vehicles`, el buscador de compatibilidad de piezas).
+  usedVehicles: (filters) => request(`/used-vehicles${query(filters)}`),
+  usedVehicle: (sku) => request(`/used-vehicles/${encodeURIComponent(sku)}`),
+
   inventorySummary: () => request('/inventory/summary'),
 
   orders: () => request('/orders'),

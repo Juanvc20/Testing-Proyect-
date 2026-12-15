@@ -21,8 +21,9 @@ Requiere Node.js 20 o superior (se probó con Node.js 26).
 | Ruta | Para quién | Qué hace |
 |---|---|---|
 | `/#tienda`, `/#catalogo`, `/#carrito` | Cliente | Buscador por vehículo, catálogo, carrito y compra. Stock y precio se actualizan en vivo |
+| `/#usados` | Cliente | **Vehículos usados de segunda mano**: tarjetas con marca, modelo, año, millaje, precio, descripción y estado (disponible / reservado), con filtros por marca, año y precio. La página principal trae un bloque destacado que lleva aquí |
 | `/admin/login.html` | Administrador | Inicio de sesión (un solo administrador) |
-| `/admin/` | Administrador | Panel lateral con **Inventario** (alta, edición, baja, entradas y salidas de stock), **Movimientos** (historial) y **Precios** (edición de precios con margen) |
+| `/admin/` | Administrador | Panel lateral con **Inventario** (alta, edición, baja, entradas y salidas de stock), **Movimientos** (historial) y **Precios** (edición de precios con margen), y **Vehículos** (`/admin/#vehiculos`: alta, edición, cambio de estado, búsqueda y baja de vehículos usados) |
 | `/#inventario`, `/#requisa`, `/#quejas` | Administrador | Vistas anteriores de la tienda. Sin sesión muestran un aviso con enlace al login |
 
 ## Qué hace el stock
@@ -50,10 +51,23 @@ docs/
 Las dependencias apuntan hacia adentro: `http → services → domain`. Para pasar a SQLite o PostgreSQL basta con escribir repositorios con los mismos métodos y cambiarlos en `repositories/index.js`.
 
 ## API
-Públicas: `GET /api/categories` · `GET /api/vehicles` · `GET /api/origins` · `GET /api/parts` y `GET /api/parts/:sku` (vista pública, sin costo, margen ni proveedor) · `POST /api/orders` (compra) · `GET /api/events` (SSE) · `GET /api/health`
+Públicas: `GET /api/used-vehicles` y `GET /api/used-vehicles/:sku` (solo `disponible` y `reservado`; un vendido responde 404) · `GET /api/categories` · `GET /api/vehicles` · `GET /api/origins` · `GET /api/parts` y `GET /api/parts/:sku` (vista pública, sin costo, margen ni proveedor) · `POST /api/orders` (compra) · `GET /api/events` (SSE) · `GET /api/health`
 
 Con sesión de administrador (401 sin ella): `POST /api/parts` · `PUT|DELETE /api/parts/:sku` · `POST /api/parts/:sku/stock` · `PATCH /api/parts/:sku/price` · `GET /api/movements` · `GET /api/inventory/summary` · `GET /api/orders` · `GET /api/orders/:id` · `GET|POST /api/complaints` · `PATCH /api/complaints/:id` · `GET /api/requisition/today` · `GET|POST /api/requisition/requests` · `PATCH /api/requisition/requests/:id` · `GET /api/admin/me`. Con sesión, `GET /api/parts*` devuelve la vista completa.
 
+Con sesión, además: `POST /api/used-vehicles` · `PUT|DELETE /api/used-vehicles/:sku` · `PATCH /api/used-vehicles/:sku/status`. Con sesión, `GET /api/used-vehicles*` devuelve también los vendidos y las fechas de alta y actualización.
+
 Sesión: `POST /api/admin/login` · `POST /api/admin/logout`.
 
-Los datos de `server/data/seed.json` son de ejemplo.
+## Etapa 2: vehículos usados
+Sección de vehículos de segunda mano, en la misma aplicación, con la misma base y el mismo panel (el diseño existente no cambia; los estilos nuevos están en `client/css/vehicles.css` y `client/css/admin/vehicles.css`).
+
+- **Datos de un vehículo**: `sku` propio (`VH-0001`…), `brand` (marca), `model`, `year` (entero entre 1950 y el año actual + 1), `mileage` (millas, entero ≥ 0), `price` (US$, > 0), `description`, `status` (`disponible`, `reservado`, `vendido`), `createdAt` y `updatedAt`. Marca (máx. 40), modelo (máx. 60) y descripción (máx. 1000) son obligatorios. No hay fotos todavía.
+- **Rutas**: `/api/used-vehicles` (no confundir con `/api/vehicles`, el buscador marca → modelo → año de las piezas). Filtros de lectura: `brand`, `minYear`, `maxYear`, `minPrice`, `maxPrice`, `q` y (con sesión) `status`. Los errores de validación responden 400 con la lista de campos.
+- **Visibilidad**: sin sesión solo se ven `disponible` y `reservado`, sin fechas internas; los vendidos no se listan y su SKU da 404. Con sesión se ve todo.
+- **Panel** (`/admin/#vehiculos`): tabla con búsqueda y filtro de estado, alta y edición en un diálogo, estado cambiable desde la propia fila, y baja con confirmación. En pantallas de 64 rem o menos, las filas pasan a tarjetas.
+- **Tienda**: enlace «Vehículos usados» en la navegación (`#usados`) y bloque destacado en `#tienda`.
+- **En vivo**: cada alta, edición, cambio de estado o baja emite `usedVehicle.changed` (`{ reason, sku, at }`) por `/api/events`; la tienda y el panel se actualizan solos.
+- **Bases de datos existentes**: al arrancar, si `db.json` no tiene la colección `usedVehicles`, se completa desde `seed.json` (los 6 vehículos de ejemplo y su contador `VH`) sin tocar ninguna colección que ya exista. Si prefieres empezar sin ejemplos, elimina los vehículos desde el panel.
+
+Los datos de `server/data/seed.json`, incluidos los 6 vehículos usados (Toyota Corolla, Honda CR-V, Ford F-150, Nissan Sentra, BMW Serie 3 y Chevrolet Silverado, este último «vendido» para demostrar que no se lista), son de ejemplo.

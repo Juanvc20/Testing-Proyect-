@@ -5,6 +5,7 @@ export const LIVE_EVENTS = Object.freeze({
   STOCK_CHANGED: 'stock.changed',
   PRICE_CHANGED: 'price.changed',
   CATALOG_CHANGED: 'catalog.changed',
+  USED_VEHICLE_CHANGED: 'usedVehicle.changed',
 });
 
 export const CATALOG_CHANGES = Object.freeze({
@@ -27,3 +28,6 @@ export const stockChangedPayload = (part, movement) => ({
 export const priceChangedPayload = ({ sku, price, previousPrice, at }) => ({ sku, price, previousPrice, at });
 
 export const catalogChangedPayload = ({ reason, sku, at }) => ({ reason, sku, at });
+
+/** Etapa 2: cambio en los vehículos usados. `reason` ∈ created | updated | status | removed. Sin datos internos. */
+export const usedVehicleChangedPayload = ({ reason, sku, at }) => ({ reason, sku, at });

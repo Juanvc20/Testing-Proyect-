@@ -11,6 +11,7 @@ export function createRepositories(store) {
     complaints: new CollectionRepository(store, { collection: 'complaints', label: 'La queja', idPrefix: 'QJ' }),
     requests: new CollectionRepository(store, { collection: 'requests', label: 'El pedido de cliente', idPrefix: 'SC' }),
     movements: new CollectionRepository(store, { collection: 'movements', label: 'El movimiento', idPrefix: 'MV' }),
+    usedVehicles: new CollectionRepository(store, { collection: 'usedVehicles', key: 'sku', label: 'El vehículo', idPrefix: 'VH' }),
     store,
   };
 }

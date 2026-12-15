@@ -1,6 +1,9 @@
 const money = new Intl.NumberFormat('es', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat('es', { day: '2-digit', month: 'short', year: 'numeric' });
 
+const mileage = new Intl.NumberFormat('es-US');
+
+export const formatMileage = (miles) => `${mileage.format(Number(miles) || 0)} mi`;
 export const formatMoney = (n) => money.format(Number(n) || 0);
 export const formatDate = (iso) => date.format(new Date(iso));
 

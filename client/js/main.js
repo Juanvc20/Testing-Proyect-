@@ -4,6 +4,7 @@ import { toast, applyLiveStock, applyLivePrice } from './components/ui.js';
 import { subscribeLive, onLiveStatus, LIVE_STATUS } from './live.js';
 import * as store from './views/store.js';
 import * as catalog from './views/catalog.js';
+import * as used from './views/used.js';
 import * as cart from './views/cart.js';
 import * as inventory from './views/inventory.js';
 import * as requisition from './views/requisition.js';
@@ -13,6 +14,7 @@ import * as complaints from './views/complaints.js';
 const ROUTES = {
   tienda: { view: store, title: 'Inicio' },
   catalogo: { view: catalog, title: 'Catálogo' },
+  usados: { view: used, title: 'Vehículos usados' },
   carrito: { view: cart, title: 'Carrito' },
   inventario: { view: inventory, title: 'Inventario' },
   requisa: { view: requisition, title: 'Requisa diaria' },
@@ -20,7 +22,7 @@ const ROUTES = {
 };
 const DEFAULT_ROUTE = 'tienda';
 /** Vistas con tarjetas de producto: se repintan solas cuando cambia el catálogo. */
-const LIVE_REFRESH_ROUTES = new Set(['tienda', 'catalogo']);
+const LIVE_REFRESH_ROUTES = new Set(['tienda', 'catalogo', 'usados']);
 const CATALOG_REFRESH_DELAY_MS = 300;
 const outlet = document.getElementById('view');
 let renderToken = 0;
@@ -116,7 +118,7 @@ onLiveStatus((status) => {
 subscribeLive(({ type, data }) => {
   if (type === 'stock.changed') applyLiveStock(data);
   else if (type === 'price.changed') applyLivePrice(data);
-  else if (type === 'catalog.changed') scheduleViewRefresh();
+  else if (type === 'catalog.changed' || type === 'usedVehicle.changed') scheduleViewRefresh();
 });
 
 window.addEventListener('hashchange', render);

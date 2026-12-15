@@ -4,7 +4,7 @@
  */
 const EVENTS_URL = '/api/events';
 const RECONNECT_DELAY_MS = 3000;
-export const LIVE_EVENT_TYPES = Object.freeze(['stock.changed', 'price.changed', 'catalog.changed']);
+export const LIVE_EVENT_TYPES = Object.freeze(['stock.changed', 'price.changed', 'catalog.changed', 'usedVehicle.changed']);
 export const LIVE_STATUS = Object.freeze({ ONLINE: 'online', OFFLINE: 'offline' });
 
 const eventListeners = new Set();
