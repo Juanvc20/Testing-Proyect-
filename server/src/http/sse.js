@@ -10,9 +10,14 @@ const STREAM_HEADERS = Object.freeze({
   'X-Accel-Buffering': 'no', // evita que un proxy inverso retenga el flujo
 });
 
-/** Sin sesión, `stock.changed` no revela el motivo ni la cantidad del movimiento (p. ej. ventas). */
+/**
+ * Sin sesión, `stock.changed` no revela el motivo ni la cantidad del movimiento (p. ej. ventas) y
+ * `order.changed` no se envía: la actividad de pedidos es solo del administrador (devuelve `null`).
+ */
 function visibleTo(isAdmin, type, payload) {
-  if (isAdmin || type !== LIVE_EVENTS.STOCK_CHANGED) return payload;
+  if (isAdmin) return payload;
+  if (type === LIVE_EVENTS.ORDER_CHANGED) return null;
+  if (type !== LIVE_EVENTS.STOCK_CHANGED) return payload;
   const { delta, reason, ...publicPayload } = payload;
   return publicPayload;
 }
@@ -55,7 +60,9 @@ export function createEventStreamHandler(events, { heartbeatMs = HEARTBEAT_INTER
         endStream();
         return;
       }
-      res.write(`event: ${type}\ndata: ${JSON.stringify(visibleTo(openedAsAdmin, type, payload))}\n\n`);
+      const visible = visibleTo(openedAsAdmin, type, payload);
+      if (visible === null) return;
+      res.write(`event: ${type}\ndata: ${JSON.stringify(visible)}\n\n`);
     });
     if (session) {
       unsubscribeRevocations = auth.onRevoked((jti) => {

@@ -58,5 +58,8 @@ export const adminApi = {
   updateUsedVehicle: (sku, vehicle) => request(`/used-vehicles/${encodeURIComponent(sku)}`, { method: 'PUT', body: vehicle }),
   changeUsedVehicleStatus: (sku, status) => request(`/used-vehicles/${encodeURIComponent(sku)}/status`, { method: 'PATCH', body: { status } }),
   deleteUsedVehicle: (sku) => request(`/used-vehicles/${encodeURIComponent(sku)}`, { method: 'DELETE' }),
+  orders: () => request('/orders'),
+  registerOrderPayment: (id, payment) => request(`/orders/${encodeURIComponent(id)}/payment`, { method: 'POST', body: payment }),
+  changeOrderStatus: (id, status) => request(`/orders/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status } }),
   movements: (filters) => request(`/movements${query(filters)}`),
 };

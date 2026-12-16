@@ -1,0 +1,197 @@
+/* Vista Pedidos del panel (Etapa 4): estados, contador del menú, detalle e historial. Solo usa los tokens existentes. */
+
+/*
+  Estado del pedido: color + texto + punto. El texto siempre va en --fg sobre el fondo suave del tono
+  (contraste alto en claro y oscuro); "enviado" es la variante sólida. Los estados los pone el JS en data-state.
+*/
+.status-pill {
+  --tone: var(--muted);
+  --tone-bg: var(--surface-2);
+
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .15rem .65rem;
+  border: 1px solid var(--tone);
+  border-radius: 999px;
+  background: var(--tone-bg);
+  color: var(--fg);
+  font-size: .8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-pill::before {
+  content: "";
+  inline-size: .5rem;
+  block-size: .5rem;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.status-pill[data-state="pendiente"] {
+  --tone: var(--warn);
+  --tone-bg: var(--warn-bg);
+}
+
+.status-pill[data-state="pagado"] {
+  --tone: var(--info);
+  --tone-bg: var(--info-bg);
+}
+
+.status-pill[data-state="enviado"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.status-pill[data-state="enviado"]::before {
+  background: var(--accent-ink);
+}
+
+.status-pill[data-state="entregado"] {
+  --tone: var(--ok);
+  --tone-bg: var(--ok-bg);
+}
+
+.status-pill[data-state="cancelado"] {
+  --tone: var(--bad);
+  --tone-bg: var(--bad-bg);
+}
+
+/* ---------- Contador de pendientes en el menú lateral ---------- */
+.nav__badge {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: .6rem;
+  min-inline-size: 1.4rem;
+  padding: .05rem .4rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: .75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  text-align: center;
+  transform: translateY(-50%);
+}
+
+/* Panel compacto de iconos (sin etiquetas visibles): el contador pasa a la esquina del icono. */
+@media (max-width: 64rem) {
+  .nav__badge {
+    inset-block-start: .1rem;
+    inset-inline-start: 1.6rem;
+    inset-inline-end: auto;
+    transform: none;
+  }
+
+  .admin-shell:has(.menu-toggle__input:checked) .nav__badge {
+    inset-block-start: 50%;
+    inset-inline-start: auto;
+    inset-inline-end: .6rem;
+    transform: translateY(-50%);
+  }
+}
+
+/* ---------- Detalle del pedido ---------- */
+.detail {
+  display: grid;
+  gap: .6rem;
+}
+
+.detail__title {
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.detail__sku {
+  color: var(--muted);
+  font-family: var(--f-mono);
+  font-size: .78rem;
+}
+
+.detail__qty {
+  display: block;
+  color: var(--muted);
+  font-size: .85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.detail__total {
+  font-weight: 700;
+}
+
+.detail-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: .75rem 1.5rem;
+  margin: 0;
+}
+
+.detail-list__item {
+  display: grid;
+  gap: .1rem;
+  min-inline-size: 0;
+}
+
+.detail-list__term {
+  color: var(--muted);
+  font-size: .78rem;
+  font-weight: 600;
+}
+
+.detail-list__value {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.history-list {
+  display: grid;
+  gap: .5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-list__item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .1rem 1rem;
+  padding-block-end: .5rem;
+  border-block-end: 1px solid var(--line);
+}
+
+.history-list__status {
+  font-weight: 600;
+}
+
+.history-list__meta {
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+/* El título recibe el foco por código al abrir y tras cada acción (no es un control): sin anillo. */
+.dialog__title--focus-target:focus {
+  outline: none;
+}
+
+.detail__total {
+  background: var(--surface-2);
+}
+
+/* Celda de texto libre (nombre del cliente) que se ajusta al ancho en vez de ensanchar la tabla. */
+.data-table__cell--compact {
+  max-inline-size: 11rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 64rem) {
+  .data-table__cell--compact {
+    max-inline-size: none;
+  }
+}

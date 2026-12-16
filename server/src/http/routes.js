@@ -48,6 +48,8 @@ export function createApiRouter(services, { requireAdmin, heartbeatMs } = {}) {
   api.get('/orders', requireAdmin, h(orders.list));
   api.get('/orders/:id', requireAdmin, h(orders.get));
   api.post('/orders', h(orders.create));
+  api.post('/orders/:id/payment', requireAdmin, h(orders.pay));
+  api.patch('/orders/:id/status', requireAdmin, h(orders.changeStatus));
 
   api.get('/requisition/today', requireAdmin, h(requisition.today));
   api.get('/requisition/requests', requireAdmin, h(requisition.listRequests));

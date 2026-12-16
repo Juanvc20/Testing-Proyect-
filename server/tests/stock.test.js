@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { JsonStore } from '../src/repositories/jsonStore.js';
 import { createServices } from '../src/app.js';
 import { ConflictError, NotFoundError, ValidationError } from '../src/domain/errors.js';
-import { seed } from './testKit.js';
+import { seed, ORDER_CONTACT } from './testKit.js';
 
 const ADMIN = 'admin@prueba.test';
 const SKU = 'AC-BRK-0142'; // stock 24, mínimo 6, vendidas 31
@@ -137,7 +137,7 @@ describe('Stock: todo camino deja movimiento y evento', () => {
   });
 
   test('la venta anota un movimiento "venta" por línea con el id del pedido y actor cliente', async () => {
-    const order = await services.orders.placeOrder({ lines: [{ sku: SKU, quantity: 2 }, { sku: 'AC-BRK-0177', quantity: 1 }] });
+    const order = await services.orders.placeOrder({ ...ORDER_CONTACT, lines: [{ sku: SKU, quantity: 2 }, { sku: 'AC-BRK-0177', quantity: 1 }] });
     const [first] = movementsOf(SKU);
     assert.deepEqual(
       { delta: first.delta, stockAfter: first.stockAfter, reason: first.reason, note: first.note, actor: first.actor },
@@ -150,7 +150,7 @@ describe('Stock: todo camino deja movimiento y evento', () => {
 
   test('una venta multilínea fallida no deja movimientos, pedido ni eventos', async () => {
     await assert.rejects(
-      services.orders.placeOrder({ lines: [{ sku: SKU, quantity: 1 }, { sku: 'AC-ENG-0144', quantity: 5 }] }),
+      services.orders.placeOrder({ ...ORDER_CONTACT, lines: [{ sku: SKU, quantity: 1 }, { sku: 'AC-ENG-0144', quantity: 5 }] }),
       ConflictError,
     );
     assert.equal(services.stock.listMovements({}).length, 0);
@@ -225,7 +225,7 @@ describe('Vista pública, expectedStock y pedidos mal formados', () => {
 
   test('un pedido con líneas nulas o de tipo incorrecto lanza ValidationError', async () => {
     for (const lines of [[null], [7], [{ sku: {}, quantity: 1 }]]) {
-      await assert.rejects(services.orders.placeOrder({ lines }), ValidationError);
+      await assert.rejects(services.orders.placeOrder({ ...ORDER_CONTACT, lines }), ValidationError);
     }
   });
 });

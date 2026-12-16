@@ -7,7 +7,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { PostgresStore } from '../src/repositories/postgresStore.js';
 import { createRepositories } from '../src/repositories/index.js';
 import { createServices, createApp } from '../src/app.js';
-import { seed } from './testKit.js';
+import { seed, ORDER_CONTACT } from './testKit.js';
 
 const SEED_FILE = new URL('../data/seed.json', import.meta.url);
 
@@ -120,7 +120,7 @@ describe('PostgresStore', () => {
     const first = await openStore();
     const services = createServices(first.store, {});
     const part = seed.parts.find((p) => p.stock >= 2);
-    const order = await services.orders.placeOrder({ lines: [{ sku: part.sku, quantity: 2 }] });
+    const order = await services.orders.placeOrder({ ...ORDER_CONTACT, lines: [{ sku: part.sku, quantity: 2 }] });
 
     const second = await openStore(first.db.shared);
     const repos = createRepositories(second.store);

@@ -31,7 +31,7 @@ export function createServices(store, { clock, admin } = {}) {
     catalog: new CatalogService(repos),
     inventory: new InventoryService({ ...repos, ledger, events, clock }),
     stock: new StockService({ ...repos, ledger, events, clock }),
-    orders: new OrderService({ ...repos, ledger, clock }),
+    orders: new OrderService({ ...repos, ledger, events, clock }),
     requisition: new RequisitionService({ ...repos, clock }),
     complaints: new ComplaintService({ ...repos, clock }),
     usedVehicles: new UsedVehicleService({ ...repos, events, clock }),

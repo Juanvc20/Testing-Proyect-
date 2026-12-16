@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="../css/admin/dialogs.css">
   <link rel="stylesheet" href="../css/admin/feedback.css">
   <link rel="stylesheet" href="../css/admin/vehicles.css">
+  <link rel="stylesheet" href="../css/admin/orders.css">
 </head>
 <body>
   <div class="admin-shell">
@@ -65,6 +66,19 @@
                 <path d="M5 16V11l1.8-4.5h10.4L19 11v5M3.5 16h17M7 16v2.5M17 16v2.5M6.5 12.5h.01M17.5 12.5h.01"/>
               </svg>
               <span class="sidebar__label">Vehículos</span>
+            </a>
+          </li>
+          <li>
+            <a class="nav__link" href="#pedidos" data-admin-nav="pedidos" title="Pedidos">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <rect x="5" y="4" width="14" height="17" rx="2"/>
+                <path d="M9 4h6v3H9zM8.5 12h7M8.5 16h5"/>
+              </svg>
+              <span class="sidebar__label">Pedidos</span>
+              <span class="nav__badge" data-admin-orders-pending hidden>
+                <span aria-hidden="true" data-admin-orders-pending-count></span>
+                <span class="visually-hidden">pedidos pendientes</span>
+              </span>
             </a>
           </li>
         </ul>
@@ -430,6 +444,89 @@
           </section>
         </section>
 
+        <!-- ===== Pedidos ===== -->
+        <section class="view" id="pedidos" data-admin-view="pedidos" aria-labelledby="pedidos-title">
+          <header class="view__header">
+            <div class="view__heading">
+              <h2 class="view__title" id="pedidos-title">Pedidos</h2>
+              <p class="view__text">Pedidos de la tienda. El pago se registra a mano; cancelar un pedido devuelve el stock.</p>
+            </div>
+          </header>
+
+          <div class="toolbar">
+            <div class="toolbar__grow">
+              <label class="visually-hidden" for="orders-search">Buscar pedidos</label>
+              <span class="search-field">
+                <svg class="icon icon--small search-field__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <circle cx="11" cy="11" r="7"/>
+                  <path d="m20 20-3.5-3.5"/>
+                </svg>
+                <input class="control search-field__control" type="search" id="orders-search" name="q" placeholder="Buscar por número, cliente o teléfono" data-admin-orders-search autocomplete="off">
+              </span>
+            </div>
+            <div class="toolbar__select">
+              <label class="visually-hidden" for="orders-status-filter">Filtrar por estado</label>
+              <select class="control" id="orders-status-filter" name="status" data-admin-orders-status-filter>
+                <option value="">Todos los estados</option>
+                <option value="pendiente">Pendiente</option>
+                <option value="pagado">Pagado</option>
+                <option value="enviado">Enviado</option>
+                <option value="entregado">Entregado</option>
+                <option value="cancelado">Cancelado</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-scroll" role="region" aria-label="Tabla de pedidos" tabindex="0">
+            <table class="data-table data-table--cards">
+              <thead class="data-table__head--cards">
+                <tr>
+                  <th class="data-table__head-cell" scope="col">Pedido</th>
+                  <th class="data-table__head-cell" scope="col">Fecha</th>
+                  <th class="data-table__head-cell" scope="col">Cliente</th>
+                  <th class="data-table__head-cell" scope="col">Teléfono</th>
+                  <th class="data-table__head-cell" scope="col">Entrega</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col">Total</th>
+                  <th class="data-table__head-cell" scope="col">Estado</th>
+                  <th class="data-table__head-cell" scope="col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="data-table__body--cards" data-admin-orders-body></tbody>
+              <template data-admin-order-row>
+                <tr class="data-table__row data-table__row--card">
+                  <td class="data-table__cell data-table__cell--card data-table__cell--mono" data-label="Pedido" data-field="id"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--muted" data-label="Fecha" data-field="date"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--compact" data-label="Cliente" data-field="customer"></td>
+                  <td class="data-table__cell data-table__cell--card" data-label="Teléfono" data-field="phone"></td>
+                  <td class="data-table__cell data-table__cell--card" data-label="Entrega" data-field="delivery"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--num" data-label="Total" data-field="total"></td>
+                  <td class="data-table__cell data-table__cell--card" data-label="Estado"><span class="status-pill" data-field="status"></span></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--actions">
+                    <span class="data-table__actions">
+                      <button class="btn btn--ghost btn--small btn--icon" type="button" data-action="order-view" title="Ver detalle">
+                        <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                          <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/>
+                          <circle cx="12" cy="12" r="2.8"/>
+                        </svg>
+                        <span class="btn__label">Ver detalle</span>
+                      </button>
+                    </span>
+                  </td>
+                </tr>
+              </template>
+            </table>
+          </div>
+
+          <section class="empty-state" data-admin-empty="pedidos" hidden>
+            <svg class="icon empty-state__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <rect x="5" y="4" width="14" height="17" rx="2"/>
+              <path d="M9 4h6v3H9zM8.5 12h7M8.5 16h5"/>
+            </svg>
+            <p class="empty-state__title">Sin pedidos</p>
+            <p>No hay pedidos que mostrar con la búsqueda y el filtro actuales.</p>
+          </section>
+        </section>
+
       </main>
     </div>
   </div>
@@ -620,6 +717,121 @@
         <button class="btn btn--primary" type="submit">
           <span class="btn__spinner" aria-hidden="true"></span>
           <span>Guardar</span>
+        </button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- ===== Diálogo: detalle de un pedido ===== -->
+  <dialog class="dialog dialog--wide" data-admin-order-dialog aria-labelledby="order-dialog-title">
+    <section class="dialog__panel">
+      <header class="dialog__header">
+        <h2 class="dialog__title dialog__title--focus-target" id="order-dialog-title" data-admin-order-title tabindex="-1"></h2>
+        <p class="dialog__subtitle"><span class="status-pill" data-admin-order-status></span> <span data-field="date"></span></p>
+      </header>
+
+      <div class="dialog__body">
+        <section class="detail" aria-labelledby="order-customer-title">
+          <h3 class="detail__title" id="order-customer-title">Cliente y entrega</h3>
+          <dl class="detail-list">
+            <div class="detail-list__item"><dt class="detail-list__term">Cliente</dt><dd class="detail-list__value" data-field="customer"></dd></div>
+            <div class="detail-list__item"><dt class="detail-list__term">Teléfono</dt><dd class="detail-list__value" data-admin-order-phone></dd></div>
+            <div class="detail-list__item"><dt class="detail-list__term">Entrega</dt><dd class="detail-list__value" data-field="delivery"></dd></div>
+            <div class="detail-list__item" data-admin-order-address-item><dt class="detail-list__term">Dirección</dt><dd class="detail-list__value" data-field="address"></dd></div>
+            <div class="detail-list__item"><dt class="detail-list__term">Notas</dt><dd class="detail-list__value" data-field="notes"></dd></div>
+          </dl>
+        </section>
+
+        <section class="detail" aria-labelledby="order-lines-title">
+          <h3 class="detail__title" id="order-lines-title">Piezas</h3>
+          <div class="table-scroll" role="region" aria-label="Piezas del pedido" tabindex="0">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="data-table__head-cell" scope="col">Pieza y cantidad</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody data-admin-order-lines></tbody>
+              <template data-admin-order-line>
+                <tr class="data-table__row">
+                  <td class="data-table__cell data-table__cell--wrap">
+                    <span data-field="name"></span> <span class="detail__sku" data-field="sku"></span>
+                    <span class="detail__qty" data-field="quantity"></span>
+                  </td>
+                  <td class="data-table__cell data-table__cell--num" data-field="subtotal"></td>
+                </tr>
+              </template>
+              <tfoot>
+                <tr>
+                  <th class="data-table__head-cell" scope="row">Total</th>
+                  <td class="data-table__cell data-table__cell--num detail__total" data-field="total"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+
+        <section class="detail" aria-labelledby="order-payment-title">
+          <h3 class="detail__title" id="order-payment-title">Pago</h3>
+          <p data-admin-order-payment></p>
+        </section>
+
+        <section class="detail" aria-labelledby="order-history-title">
+          <h3 class="detail__title" id="order-history-title">Historial</h3>
+          <ol class="history-list" data-admin-order-history></ol>
+          <template data-admin-order-history-item>
+            <li class="history-list__item">
+              <span class="history-list__status" data-field="status"></span>
+              <span class="history-list__meta"><span data-field="at"></span> · <span data-field="actor"></span></span>
+            </li>
+          </template>
+        </section>
+
+        <p class="form-error" role="alert" data-admin-form-error hidden></p>
+      </div>
+
+      <footer class="dialog__footer">
+        <button class="btn" type="button" data-action="dialog-close">Cerrar</button>
+        <button class="btn btn--danger" type="button" data-action="order-cancel" hidden>Cancelar pedido</button>
+        <button class="btn btn--primary" type="button" data-action="order-pay" hidden>Registrar pago</button>
+        <button class="btn btn--primary" type="button" data-action="order-ship" hidden>Marcar enviado</button>
+        <button class="btn btn--primary" type="button" data-action="order-deliver" hidden>Marcar entregado</button>
+      </footer>
+    </section>
+  </dialog>
+
+  <!-- ===== Diálogo: registrar pago de un pedido ===== -->
+  <dialog class="dialog dialog--narrow" data-admin-payment-dialog aria-labelledby="payment-dialog-title">
+    <form class="form dialog__panel" method="dialog" data-admin-payment-form>
+      <header class="dialog__header">
+        <h2 class="dialog__title" id="payment-dialog-title">Registrar pago</h2>
+        <p class="dialog__subtitle" data-admin-payment-summary></p>
+      </header>
+
+      <div class="dialog__body form__body">
+        <div class="form-field">
+          <label class="form-field__label" for="payment-method">Método de pago</label>
+          <select class="control" id="payment-method" name="method" required>
+            <option value="efectivo">Efectivo</option>
+            <option value="transferencia">Transferencia</option>
+            <option value="tarjeta">Tarjeta</option>
+            <option value="otro">Otro</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-field__label" for="payment-reference">Referencia (opcional)</label>
+          <input class="control" type="text" id="payment-reference" name="reference" maxlength="60" autocomplete="off">
+        </div>
+
+        <p class="form-error" role="alert" data-admin-form-error hidden></p>
+      </div>
+
+      <footer class="dialog__footer">
+        <button class="btn" type="button" data-action="dialog-close">Cancelar</button>
+        <button class="btn btn--primary" type="submit">
+          <span class="btn__spinner" aria-hidden="true"></span>
+          <span>Registrar pago</span>
         </button>
       </footer>
     </form>

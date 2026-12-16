@@ -131,3 +131,6 @@ export async function openEventStream(baseUrl, { cookie = '' } = {}) {
     close: () => controller.abort(),
   };
 }
+
+/** Datos de contacto y entrega válidos para los pedidos de prueba. */
+export const ORDER_CONTACT = Object.freeze({ customer: 'Cliente de prueba', phone: '809-555-0100', delivery: 'recogida' });

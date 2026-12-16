@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { SESSION_TTL_SECONDS } from '../src/services/sessionToken.js';
 import {
-  createTestAdmin, createFakeClientDir, startTestServer, createClient, openEventStream,
+  createTestAdmin, createFakeClientDir, startTestServer, createClient, openEventStream, ORDER_CONTACT,
 } from './testKit.js';
 import { MAX_FAILED_ATTEMPTS } from '../src/services/loginRateLimiter.js';
 
@@ -129,14 +129,14 @@ describe('Rutas protegidas', () => {
     for (const url of ['/api/health', '/api/categories', '/api/vehicles', '/api/origins', '/api/parts', `/api/parts/${SKU}`]) {
       assert.equal((await client.get(url)).status, 200, url);
     }
-    const order = await client.post('/api/orders', { lines: [{ sku: 'AC-BRK-0177', quantity: 1 }] });
+    const order = await client.post('/api/orders', { ...ORDER_CONTACT, lines: [{ sku: 'AC-BRK-0177', quantity: 1 }] });
     assert.equal(order.status, 201);
   });
 
   test('un pedido con líneas nulas o de tipo incorrecto responde 400, no 500', async () => {
     const client = createClient(server.baseUrl);
     for (const lines of [[null], [42], ['AC-BRK-0142'], [{ sku: 7, quantity: 1 }], [{ sku: SKU, quantity: 1 }, null]]) {
-      const res = await client.post('/api/orders', { lines });
+      const res = await client.post('/api/orders', { ...ORDER_CONTACT, lines });
       assert.equal(res.status, 400, JSON.stringify(lines));
     }
   });
@@ -215,7 +215,7 @@ describe('Lectura pública y de administrador del catálogo', () => {
   });
 
   test('la vista pública no revela "vendido" en statuses; la de administrador sí', async () => {
-    const sale = await createClient(server.baseUrl).post('/api/orders', { lines: [{ sku: 'AC-BRK-0177', quantity: 1 }] });
+    const sale = await createClient(server.baseUrl).post('/api/orders', { ...ORDER_CONTACT, lines: [{ sku: 'AC-BRK-0177', quantity: 1 }] });
     assert.equal(sale.status, 201);
     const publicStatuses = (await createClient(server.baseUrl).get('/api/parts/AC-BRK-0177')).json.statuses;
     assert.equal(publicStatuses.includes('vendido'), false);
@@ -349,7 +349,7 @@ describe('Eventos en vivo (SSE)', () => {
       await client.patch('/api/parts/AC-BRK-0177/price', { price: 130 });
       await stream.waitFor('event: price.changed\ndata: {"sku":"AC-BRK-0177","price":130,"previousPrice":119');
 
-      await createClient(server.baseUrl).post('/api/orders', { lines: [{ sku: 'AC-BRK-0177', quantity: 2 }] });
+      await createClient(server.baseUrl).post('/api/orders', { ...ORDER_CONTACT, lines: [{ sku: 'AC-BRK-0177', quantity: 2 }] });
       const received = await stream.waitFor('"reason":"venta"');
       assert.ok(!/cost|margin/i.test(received), 'los eventos no incluyen costo ni margen');
       await stream.waitFor(': latido');

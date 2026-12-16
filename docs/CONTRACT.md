@@ -221,3 +221,36 @@ D-17 parcial, el selector de `D-19` si exige romper la regla de estado por fila,
 - Evento SSE nuevo `usedVehicle.changed`: `{ reason: "created" | "updated" | "status" | "removed", sku, at }`, igual para público y administrador, sin datos internos.
 - `JsonStore.load` completa desde el seed las colecciones (y contadores) que falten en un `db.json` existente, sin modificar las que ya están. Tests en `server/tests/usedVehicles.test.js`.
 - Panel: vista `#vehiculos` (`data-admin-view="vehiculos"`) con ganchos `data-admin-vehicles-search`, `data-admin-vehicles-status-filter`, `data-admin-vehicles-body`, `template[data-admin-vehicle-row]`, `data-admin-vehicle-status` (selector de estado por fila), `data-action="vehicle-new|vehicle-edit|vehicle-delete"` y `dialog[data-admin-vehicle-dialog]` con `form[data-admin-vehicle-form]` (campos `brand`, `model`, `year`, `mileage`, `price`, `status`, `description`).
+
+## 11. Etapa 4: pedidos con estados y pago registrado a mano
+
+- Sin cobro en línea ni proveedor de pagos. El pago lo registra el administrador. Moneda: US$ (sin conversión).
+- **Estados** (`status`): `pendiente`, `pagado`, `enviado`, `entregado`, `cancelado`. Transiciones: pendiente→pagado | cancelado, pagado→enviado | cancelado, enviado→entregado. Otra transición: 409 con mensaje claro. `entregado` y `cancelado` son finales.
+- **Registro**: `{ id, date, customer, phone, delivery, address, notes, lines, total, status, history: [{ status, at, actor }], payment }`. `payment` es `null` hasta pagar; luego `{ method, reference, amount, paidAt, actor }` con `method` ∈ `efectivo|transferencia|tarjeta|otro`, `reference` texto ≤ 60 (puede ir vacío) y `amount` = `total` (sin pagos parciales). El primer elemento de `history` es `pendiente` con actor `cliente`.
+- **Pedidos anteriores** (sin `status`): se leen como `entregado`, con `phone`, `delivery`, `address`, `notes` vacíos, `history` vacío y `payment` nulo (`normalizeOrder`, en el dominio). El almacén no se migra.
+
+### 11.1 API
+| Método y ruta | Acceso | Cuerpo y respuesta |
+|---|---|---|
+| `POST /api/orders` | público | `{ customer?, phone, delivery, address?, notes?, lines }`. 201 `{ id, status, total }` (nada más). 400 con la lista de campos; 409 sin stock; 429 + `Retry-After` por límite |
+| `GET /api/orders` | admin | Lista (más reciente primero) con todos los campos. Filtros: `status` (400 si no existe) y `q` (id, cliente o teléfono) |
+| `GET /api/orders/:id` | admin | El pedido, 404 si no existe |
+| `POST /api/orders/:id/payment` | admin | `{ method, reference? }`. Solo pendiente→pagado. 200 con el pedido; 409 si ya tiene pago o no está pendiente |
+| `PATCH /api/orders/:id/status` | admin | `{ status }` ∈ `enviado|entregado|cancelado` (otro valor, incluido `pagado`: 400). 200 con el pedido; 409 si la transición no está permitida |
+
+- Validación del pedido (400): `phone` obligatorio, 7 a 20 caracteres, solo dígitos, espacios, `+`, `-` y paréntesis (sin formato nacional); `delivery` ∈ `recogida|envio`; `address` obligatoria y ≤ 200 solo con `envio` (con `recogida` se descarta); `notes` ≤ 300; `customer` ≤ 100 (vacío → «Cliente de mostrador»); al menos 1 y como máximo **30 líneas**; cantidad entera 1 a **50** por línea; sin SKU repetidos.
+- **Abuso**: `OrderRateLimiter` (patrón de `LoginRateLimiter`, reloj inyectable) permite **10 pedidos por hora por IP** (`req.ip`; en Render con `TRUST_PROXY=1`). Se cuenta tras validar el cuerpo y antes de tocar el stock. En memoria.
+- Rutas de gestión: 401 `"Inicia sesión para continuar"` sin sesión y 403 si `Origin` no coincide con `Host`.
+
+### 11.2 Stock
+- Crear el pedido descuenta el stock y deja un movimiento `venta` por línea (como hasta ahora).
+- **Cancelar**, en una sola transacción: un movimiento `entrada` por línea con `note` «Cancelación del pedido PD-…» y `actor` = correo del administrador; `sold` de la pieza baja la cantidad (mínimo 0, `Math.max(0, …)` en `StockLedger.changeStock`); después de confirmar se emiten los `stock.changed` de siempre. Una línea cuya pieza ya no existe se omite. No se registra reembolso: si el pedido estaba pagado, se devuelve aparte.
+
+### 11.3 Evento en vivo
+`order.changed` → `{ reason: "created" | "paid" | "status", id, status, at }`. **Solo lo reciben conexiones con sesión de administrador**; las públicas no lo reciben. No lleva datos del cliente.
+
+### 11.4 Panel y tienda
+- Vista `#pedidos` (`data-admin-view="pedidos"`): `data-admin-orders-search`, `data-admin-orders-status-filter`, `data-admin-orders-body`, `template[data-admin-order-row]` (celdas `data-field="id|date|customer|phone|delivery|total|status"`, botón `data-action="order-view"`), `data-admin-empty="pedidos"`; contador opcional `[data-admin-orders-pending]` con `[data-admin-orders-pending-count]` en el enlace del menú.
+- `dialog[data-admin-order-dialog]` (detalle y acciones `data-action="order-pay|order-ship|order-deliver|order-cancel"`, error en `data-admin-form-error`) y `dialog[data-admin-payment-dialog]` con `form[data-admin-payment-form]` (campos `method`, `reference`). Cancelar usa `confirmDialog`.
+- Estilos nuevos: `client/css/admin/orders.css` (panel) y `client/css/orders.css` (carrito). No se tocan `tokens.css`, `base.css`, `layout.css` ni `components.css`.
+- Carrito: campos `customer`, `phone` (`type="tel"`, `required`), `delivery` (radios), `address` (visible y obligatoria con envío) y `notes`; confirmación con número de pedido, estado «Pendiente» y aviso de contacto del negocio. `api.orders()` sigue devolviendo la lista que usa el selector de quejas.

@@ -46,9 +46,11 @@ export const stockController = (stock) => ({
 });
 
 export const orderController = (orders) => ({
-  list: (req, res) => res.json(orders.list()),
+  list: (req, res) => res.json(orders.list(req.query)),
   get: (req, res) => res.json(orders.get(req.params.id.toUpperCase())),
-  create: async (req, res) => res.status(201).json(await orders.placeOrder(req.body)),
+  create: async (req, res) => res.status(201).json(await orders.placeOrder(req.body, req.ip)),
+  pay: async (req, res) => res.json(await orders.registerPayment(req.params.id.toUpperCase(), req.body, actorOf(res))),
+  changeStatus: async (req, res) => res.json(await orders.changeStatus(req.params.id.toUpperCase(), req.body?.status, actorOf(res))),
 });
 
 export const requisitionController = (requisition) => ({

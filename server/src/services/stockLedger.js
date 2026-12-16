@@ -32,7 +32,7 @@ export class StockLedger {
   /** Aplica el delta a una pieza existente y anota el movimiento. Lanza ConflictError si el stock quedaría negativo. */
   async changeStock(part, { delta, reason, note = '', actor, soldUnits = 0 }) {
     const stock = nextStockLevel(part.stock, delta);
-    const updated = await this.parts.update(part.sku, { stock, sold: part.sold + soldUnits });
+    const updated = await this.parts.update(part.sku, { stock, sold: Math.max(0, part.sold + soldUnits) });
     const movement = await this.record(updated, { delta, reason, note, actor });
     return { part: updated, movement };
   }

@@ -62,7 +62,7 @@ document.addEventListener('click', async (e) => {
   btn.disabled = true;
   try {
     const part = await api.part(btn.dataset.add);
-    toast(addToCart(part) ? `${part.name} añadido al carrito` : `Ya tienes todo el stock disponible de ${part.name}`);
+    toast(addToCart(part) ? `${part.name} añadido al carrito` : `Ya tienes el máximo disponible de ${part.name} en el carrito`);
   } catch (err) {
     toast(err.message, { error: true });
   } finally {

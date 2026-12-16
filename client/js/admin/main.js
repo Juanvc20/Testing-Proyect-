@@ -8,6 +8,7 @@ import { mountNavigation } from './navigation.js';
 import { mountInventoryView } from './inventoryView.js';
 import { mountMovementsView } from './movementsView.js';
 import { mountVehiclesView } from './vehiclesView.js';
+import { mountOrdersView } from './ordersView.js';
 import { mountPricesView } from './pricesView.js';
 import { subscribeLive, onLiveStatus, LIVE_STATUS } from '../live.js';
 
@@ -40,13 +41,14 @@ async function mountPanel(toast) {
   mountPricesView(document, { store, toast });
   const movements = mountMovementsView(document, { toast });
   const vehicles = mountVehiclesView(document, { toast, confirmAction });
+  const orders = mountOrdersView(document, { toast, confirmAction });
   store.replaceAll(parts.items);
-  await Promise.all([movements.reload(), vehicles.reload()]);
+  await Promise.all([movements.reload(), vehicles.reload(), orders.reload()]);
 
-  startLiveUpdates({ store, movements, vehicles, toast });
+  startLiveUpdates({ store, movements, vehicles, orders, toast });
 }
 
-function startLiveUpdates({ store, movements, vehicles, toast }) {
+function startLiveUpdates({ store, movements, vehicles, orders, toast }) {
   const paintStatus = createLiveStatusIndicator(document);
   let movementsTimer;
   const scheduleMovementsReload = () => {
@@ -69,6 +71,7 @@ function startLiveUpdates({ store, movements, vehicles, toast }) {
     'price.changed': (data) => store.applyPriceEvent(data),
     'catalog.changed': reloadCatalog,
     'usedVehicle.changed': () => vehicles.reload(),
+    'order.changed': () => orders.reload(),
   };
 
   // Tras una caída, los eventos perdidos se recuperan recargando los datos al volver la conexión.
@@ -86,6 +89,7 @@ function startLiveUpdates({ store, movements, vehicles, toast }) {
     needsResync = false;
     reloadCatalog();
     vehicles.reload();
+    orders.reload();
     scheduleMovementsReload();
   });
   subscribeLive(({ type, data }) => HANDLERS[type]?.(data));
