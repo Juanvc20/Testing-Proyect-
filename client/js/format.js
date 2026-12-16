@@ -5,6 +5,8 @@ const mileage = new Intl.NumberFormat('es-US');
 
 export const formatMileage = (miles) => `${mileage.format(Number(miles) || 0)} mi`;
 export const formatMoney = (n) => money.format(Number(n) || 0);
+/** Importe, o «—» si el servidor lo redactó (el vendedor no recibe costos) o no viene. */
+export const formatMoneyOrDash = (n) => (Number.isFinite(n) ? money.format(n) : '—');
 export const formatDate = (iso) => date.format(new Date(iso));
 
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };

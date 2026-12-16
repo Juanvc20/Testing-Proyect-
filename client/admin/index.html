@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="../css/admin/feedback.css">
   <link rel="stylesheet" href="../css/admin/vehicles.css">
   <link rel="stylesheet" href="../css/admin/orders.css">
+  <link rel="stylesheet" href="../css/admin/staff.css">
 </head>
 <body>
   <div class="admin-shell">
@@ -43,7 +44,7 @@
               <span class="sidebar__label">Inventario</span>
             </a>
           </li>
-          <li>
+          <li data-admin-role="dueno" hidden>
             <a class="nav__link" href="#movimientos" data-admin-nav="movimientos" title="Movimientos">
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path d="M7 20V4M7 4 3.5 7.5M7 4l3.5 3.5M17 4v16M17 20l-3.5-3.5M17 20l3.5-3.5"/>
@@ -51,7 +52,7 @@
               <span class="sidebar__label">Movimientos</span>
             </a>
           </li>
-          <li>
+          <li data-admin-role="dueno" hidden>
             <a class="nav__link" href="#precios" data-admin-nav="precios" title="Precios">
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path d="M3 12V4h8l10 10-8 8z"/>
@@ -84,11 +85,19 @@
         </ul>
       </section>
 
-      <section class="sidebar__group" aria-labelledby="nav-title-tienda">
-        <p class="sidebar__group-title" id="nav-title-tienda">En la tienda</p>
+      <section class="sidebar__group" aria-labelledby="nav-title-atencion">
+        <p class="sidebar__group-title" id="nav-title-atencion">Atención y compras</p>
         <ul class="nav__list">
           <li>
-            <a class="nav__link" href="/#requisa" title="Requisa">
+            <a class="nav__link" href="#quejas" data-admin-nav="quejas" title="Quejas">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M4 5h16v11H9l-5 4z"/>
+              </svg>
+              <span class="sidebar__label">Quejas</span>
+            </a>
+          </li>
+          <li>
+            <a class="nav__link" href="#requisa" data-admin-nav="requisa" title="Requisa">
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <rect x="6" y="4" width="12" height="17" rx="2"/>
                 <path d="M9 4h6v3H9zM9 12h6M9 16h4"/>
@@ -96,12 +105,19 @@
               <span class="sidebar__label">Requisa</span>
             </a>
           </li>
+        </ul>
+      </section>
+
+      <section class="sidebar__group" aria-labelledby="nav-title-admin" data-admin-role="dueno" hidden>
+        <p class="sidebar__group-title" id="nav-title-admin">Administración</p>
+        <ul class="nav__list">
           <li>
-            <a class="nav__link" href="/#quejas" title="Quejas">
+            <a class="nav__link" href="#usuarios" data-admin-nav="usuarios" title="Usuarios">
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M4 5h16v11H9l-5 4z"/>
+                <circle cx="12" cy="8" r="4"/>
+                <path d="M4 20c0-3.3 3.6-6 8-6s8 2.7 8 6"/>
               </svg>
-              <span class="sidebar__label">Quejas</span>
+              <span class="sidebar__label">Usuarios</span>
             </a>
           </li>
         </ul>
@@ -122,6 +138,13 @@
         <h1 class="topbar__title">Panel de administración</h1>
         <span class="live-status" role="status" data-admin-live-status></span>
         <span class="topbar__user" data-admin-user></span>
+        <button class="btn btn--ghost btn--small" type="button" data-action="password-change" hidden>
+          <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="5" y="11" width="14" height="9" rx="2"/>
+            <path d="M8 11V8a4 4 0 0 1 8 0v3"/>
+          </svg>
+          <span class="topbar__logout-text">Cambiar contraseña</span>
+        </button>
         <button class="btn btn--ghost btn--small" type="button" data-action="logout">
           <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/>
@@ -138,8 +161,9 @@
             <div class="view__heading">
               <h2 class="view__title" id="inventario-title">Inventario</h2>
               <p class="view__text">Piezas, existencias y mínimos de reposición.</p>
+              <p class="view__text view__text--note" data-admin-role="vendedor" hidden>Estás en modo de solo lectura: el Dueño gestiona piezas, stock y precios.</p>
             </div>
-            <button class="btn btn--primary" type="button" data-action="part-new">
+            <button class="btn btn--primary" type="button" data-action="part-new" data-admin-role="dueno" hidden>
               <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path d="M12 5v14M5 12h14"/>
               </svg>
@@ -177,7 +201,7 @@
                   <th class="data-table__head-cell data-table__head-cell--num" scope="col">Stock</th>
                   <th class="data-table__head-cell data-table__head-cell--num" scope="col">Mínimo</th>
                   <th class="data-table__head-cell data-table__head-cell--num" scope="col">Precio</th>
-                  <th class="data-table__head-cell" scope="col">Acciones</th>
+                  <th class="data-table__head-cell" scope="col" data-admin-role="dueno" hidden>Acciones</th>
                 </tr>
               </thead>
               <tbody class="data-table__body--cards" data-admin-inventory-body></tbody>
@@ -190,7 +214,7 @@
                   <td class="data-table__cell data-table__cell--card data-table__cell--num data-table__cell--stock" data-label="Stock" data-field="stock"></td>
                   <td class="data-table__cell data-table__cell--card data-table__cell--num data-table__cell--muted" data-label="Mínimo" data-field="minStock"></td>
                   <td class="data-table__cell data-table__cell--card data-table__cell--num" data-label="Precio" data-field="price"></td>
-                  <td class="data-table__cell data-table__cell--card data-table__cell--actions">
+                  <td class="data-table__cell data-table__cell--card data-table__cell--actions" data-admin-role="dueno" hidden>
                     <span class="data-table__actions">
                       <button class="btn btn--ghost btn--small btn--icon" type="button" data-action="stock-adjust" title="Stock">
                         <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -228,7 +252,7 @@
         </section>
 
         <!-- ===== Movimientos ===== -->
-        <section class="view" id="movimientos" data-admin-view="movimientos" aria-labelledby="movimientos-title">
+        <section class="view" id="movimientos" data-admin-view="movimientos" data-admin-role="dueno" hidden aria-labelledby="movimientos-title">
           <header class="view__header">
             <div class="view__heading">
               <h2 class="view__title" id="movimientos-title">Movimientos</h2>
@@ -293,7 +317,7 @@
         </section>
 
         <!-- ===== Precios ===== -->
-        <section class="view" id="precios" data-admin-view="precios" aria-labelledby="precios-title">
+        <section class="view" id="precios" data-admin-view="precios" data-admin-role="dueno" hidden aria-labelledby="precios-title">
           <header class="view__header">
             <div class="view__heading">
               <h2 class="view__title" id="precios-title">Precios</h2>
@@ -525,6 +549,230 @@
             <p class="empty-state__title">Sin pedidos</p>
             <p>No hay pedidos que mostrar con la búsqueda y el filtro actuales.</p>
           </section>
+        </section>
+
+        <!-- ===== Quejas ===== -->
+        <section class="view" id="quejas" data-admin-view="quejas" aria-labelledby="quejas-title">
+          <header class="view__header">
+            <div class="view__heading">
+              <h2 class="view__title" id="quejas-title">Quejas</h2>
+              <p class="view__text">Atención al cliente: quejas ligadas a un pedido real.</p>
+              <p class="view__text view__text--note" role="status" data-admin-complaints-summary></p>
+            </div>
+            <button class="btn btn--primary" type="button" data-action="complaint-new">
+              <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
+              Nueva queja
+            </button>
+          </header>
+
+          <div class="table-scroll" role="region" aria-label="Tabla de quejas" tabindex="0">
+            <table class="data-table data-table--cards">
+              <thead class="data-table__head--cards">
+                <tr>
+                  <th class="data-table__head-cell" scope="col">Ticket</th>
+                  <th class="data-table__head-cell" scope="col">Pedido</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col">Monto del pedido</th>
+                  <th class="data-table__head-cell" scope="col">Detalle</th>
+                  <th class="data-table__head-cell" scope="col">Acción propuesta</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col" data-admin-role="dueno" hidden>Costo de la solución</th>
+                  <th class="data-table__head-cell" scope="col">Estado</th>
+                </tr>
+              </thead>
+              <tbody class="data-table__body--cards" data-admin-complaints-body></tbody>
+              <template data-admin-complaint-row>
+                <tr class="data-table__row data-table__row--card">
+                  <td class="data-table__cell data-table__cell--card data-table__cell--mono" data-label="Ticket" data-field="id"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--mono" data-label="Pedido" data-field="orderId"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--num" data-label="Monto del pedido" data-field="orderAmount"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--wrap" data-label="Detalle" data-field="detail"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--wrap data-table__cell--muted" data-label="Acción propuesta" data-field="action"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--num" data-label="Costo de la solución" data-field="resolutionCost" data-admin-role="dueno" hidden></td>
+                  <td class="data-table__cell data-table__cell--card" data-label="Estado">
+                    <select class="control status-select" name="status" data-admin-complaint-status>
+                      <option value="Abierta">Abierta</option>
+                      <option value="En proceso">En proceso</option>
+                      <option value="Resuelta">Resuelta</option>
+                    </select>
+                  </td>
+                </tr>
+              </template>
+            </table>
+          </div>
+
+          <section class="empty-state" data-admin-empty="quejas" hidden>
+            <svg class="icon empty-state__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 5h16v11H9l-5 4z"/>
+            </svg>
+            <p class="empty-state__title">Sin quejas</p>
+            <p>No hay quejas registradas.</p>
+          </section>
+        </section>
+
+        <!-- ===== Requisa ===== -->
+        <section class="view" id="requisa" data-admin-view="requisa" aria-labelledby="requisa-title">
+          <header class="view__header">
+            <div class="view__heading">
+              <h2 class="view__title" id="requisa-title">Requisa</h2>
+              <p class="view__text">Lo que falta en el almacén más las piezas que pidieron los clientes. <span data-admin-requisition-code></span></p>
+              <p class="view__text view__text--note" role="status" data-admin-requisition-summary></p>
+            </div>
+            <button class="btn btn--primary" type="button" data-action="request-new">
+              <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
+              Pieza pedida por un cliente
+            </button>
+          </header>
+
+          <h3 class="view__subtitle">Requisa del día</h3>
+          <div class="table-scroll" role="region" aria-label="Tabla de requisa del día" tabindex="0">
+            <table class="data-table data-table--cards">
+              <thead class="data-table__head--cards">
+                <tr>
+                  <th class="data-table__head-cell" scope="col">Pieza</th>
+                  <th class="data-table__head-cell" scope="col">Motivo</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col">Pedir</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col" data-admin-role="dueno" hidden>Costo u.</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col">Precio de venta u.</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col" data-admin-role="dueno" hidden>Subtotal de compra</th>
+                  <th class="data-table__head-cell" scope="col" data-admin-role="dueno" hidden>Proveedor y origen</th>
+                  <th class="data-table__head-cell" scope="col">Prioridad</th>
+                </tr>
+              </thead>
+              <tbody class="data-table__body--cards" data-admin-requisition-body></tbody>
+              <template data-admin-requisition-row>
+                <tr class="data-table__row data-table__row--card">
+                  <td class="data-table__cell data-table__cell--card data-table__cell--wrap" data-label="Pieza" data-field="name"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--wrap data-table__cell--muted" data-label="Motivo" data-field="reason"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--num" data-label="Pedir" data-field="quantity"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--num" data-label="Costo u." data-field="unitCost" data-admin-role="dueno" hidden></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--num" data-label="Precio de venta u." data-field="unitPrice"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--num" data-label="Subtotal de compra" data-field="subtotal" data-admin-role="dueno" hidden></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--wrap" data-label="Proveedor y origen" data-field="supplier" data-admin-role="dueno" hidden></td>
+                  <td class="data-table__cell data-table__cell--card" data-label="Prioridad" data-field="priority"></td>
+                </tr>
+              </template>
+            </table>
+          </div>
+
+          <section class="empty-state" data-admin-empty="requisa" hidden>
+            <svg class="icon empty-state__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M6 4h12v17H6zM9 4h6v3H9zM9 12h6M9 16h4"/>
+            </svg>
+            <p class="empty-state__title">Nada que pedir</p>
+            <p>Todo el inventario está sobre el mínimo y no hay solicitudes pendientes.</p>
+          </section>
+
+          <h3 class="view__subtitle">Solicitudes de clientes</h3>
+          <div class="table-scroll" role="region" aria-label="Tabla de solicitudes de clientes" tabindex="0">
+            <table class="data-table data-table--cards">
+              <thead class="data-table__head--cards">
+                <tr>
+                  <th class="data-table__head-cell" scope="col">Solicitud</th>
+                  <th class="data-table__head-cell" scope="col">Pieza</th>
+                  <th class="data-table__head-cell" scope="col">Vehículo</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col">Cantidad</th>
+                  <th class="data-table__head-cell" scope="col">Prioridad</th>
+                  <th class="data-table__head-cell" scope="col">Estado</th>
+                  <th class="data-table__head-cell" scope="col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="data-table__body--cards" data-admin-requests-body></tbody>
+              <template data-admin-request-row>
+                <tr class="data-table__row data-table__row--card">
+                  <td class="data-table__cell data-table__cell--card data-table__cell--mono" data-label="Solicitud" data-field="id"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--wrap" data-label="Pieza" data-field="name"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--wrap" data-label="Vehículo" data-field="vehicle"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--num" data-label="Cantidad" data-field="quantity"></td>
+                  <td class="data-table__cell data-table__cell--card" data-label="Prioridad" data-field="priority"></td>
+                  <td class="data-table__cell data-table__cell--card" data-label="Estado" data-field="status"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--actions">
+                    <span class="data-table__actions">
+                      <button class="btn btn--ghost btn--small" type="button" data-action="request-ordered">Marcar pedida</button>
+                    </span>
+                  </td>
+                </tr>
+              </template>
+            </table>
+          </div>
+
+          <section class="empty-state" data-admin-empty="solicitudes" hidden>
+            <svg class="icon empty-state__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M6 4h12v17H6zM9 4h6v3H9zM9 12h6M9 16h4"/>
+            </svg>
+            <p class="empty-state__title">Sin solicitudes</p>
+            <p>Ningún cliente ha pedido piezas fuera del catálogo.</p>
+          </section>
+        </section>
+
+        <!-- ===== Usuarios (solo Dueño) ===== -->
+        <section class="view" id="usuarios" data-admin-view="usuarios" data-admin-role="dueno" hidden aria-labelledby="usuarios-title">
+          <header class="view__header">
+            <div class="view__heading">
+              <h2 class="view__title" id="usuarios-title">Usuarios</h2>
+              <p class="view__text">Cuentas del panel. El Dueño crea cuentas de Dueño o Vendedor; el Vendedor no ve costos, márgenes ni proveedores.</p>
+              <p class="view__text view__text--note">Dueño integrado: <strong data-admin-builtin-owner></strong>. Viene del archivo <code>.env</code> del servidor: no se edita ni se desactiva aquí. Para cambiar su contraseña, ejecuta <code>npm run admin:setup</code> en el servidor y reinicia.</p>
+            </div>
+            <button class="btn btn--primary" type="button" data-action="user-new">
+              <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
+              Nuevo usuario
+            </button>
+          </header>
+
+          <div class="table-scroll" role="region" aria-label="Tabla de usuarios" tabindex="0">
+            <table class="data-table data-table--cards">
+              <thead class="data-table__head--cards">
+                <tr>
+                  <th class="data-table__head-cell" scope="col">Usuario</th>
+                  <th class="data-table__head-cell" scope="col">Nombre</th>
+                  <th class="data-table__head-cell" scope="col">Rol</th>
+                  <th class="data-table__head-cell" scope="col">Estado</th>
+                  <th class="data-table__head-cell" scope="col">Último acceso</th>
+                  <th class="data-table__head-cell" scope="col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="data-table__body--cards" data-admin-users-body></tbody>
+              <template data-admin-user-row>
+                <tr class="data-table__row data-table__row--card">
+                  <td class="data-table__cell data-table__cell--card data-table__cell--mono" data-label="Usuario" data-field="username"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--wrap" data-label="Nombre" data-field="displayName"></td>
+                  <td class="data-table__cell data-table__cell--card" data-label="Rol">
+                    <select class="control status-select" name="role" data-admin-user-role>
+                      <option value="dueno">Dueño</option>
+                      <option value="vendedor">Vendedor</option>
+                    </select>
+                  </td>
+                  <td class="data-table__cell data-table__cell--card" data-label="Estado"><span class="status-pill" data-field="status"></span></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--muted" data-label="Último acceso" data-field="lastLoginAt"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--actions">
+                    <span class="data-table__actions">
+                      <button class="btn btn--ghost btn--small" type="button" data-action="user-toggle"></button>
+                      <button class="btn btn--ghost btn--small" type="button" data-action="user-reset">Restablecer contraseña</button>
+                    </span>
+                  </td>
+                </tr>
+              </template>
+            </table>
+          </div>
+
+          <section class="empty-state" data-admin-empty="usuarios" hidden>
+            <svg class="icon empty-state__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c0-3.3 3.6-6 8-6s8 2.7 8 6"/>
+            </svg>
+            <p class="empty-state__title">Sin usuarios</p>
+            <p>Aún no hay cuentas guardadas. Crea la primera con «Nuevo usuario».</p>
+          </section>
+        </section>
+
+        <!-- ===== Aviso de sección no permitida ===== -->
+        <section class="forbidden" role="alert" data-admin-forbidden aria-labelledby="forbidden-title" hidden>
+          <h2 class="forbidden__title" id="forbidden-title">No tienes acceso a esta sección</h2>
+          <p>Tu rol (<span data-admin-forbidden-role></span>) no incluye esta vista. Si la necesitas, pídesela al Dueño.</p>
+          <p><a class="btn btn--primary" href="#inventario">Volver al inventario</a></p>
         </section>
 
       </main>
@@ -892,6 +1140,181 @@
         <button class="btn btn--primary" type="submit">
           <span class="btn__spinner" aria-hidden="true"></span>
           <span>Registrar</span>
+        </button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- ===== Diálogo: nueva queja ===== -->
+  <dialog class="dialog" data-admin-complaint-dialog aria-labelledby="complaint-dialog-title">
+    <form class="form dialog__panel" method="dialog" data-admin-complaint-form>
+      <header class="dialog__header">
+        <h2 class="dialog__title" id="complaint-dialog-title">Nueva queja</h2>
+      </header>
+      <div class="dialog__body form__body">
+            <div class="form-field">
+              <label class="form-field__label" for="complaint-order">Pedido</label>
+              <select class="control" id="complaint-order" name="orderId" required></select>
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="complaint-detail">¿Qué pasó?</label>
+              <textarea class="control control--area" id="complaint-detail" name="detail" required maxlength="1000" rows="3"></textarea>
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="complaint-action">Acción propuesta (opcional)</label>
+              <textarea class="control control--area" id="complaint-action" name="action" maxlength="1000" rows="2"></textarea>
+            </div>
+            <div class="form-field" data-admin-role="dueno" hidden>
+              <label class="form-field__label" for="complaint-cost">Costo de la solución (US$)</label>
+              <input class="control" type="number" id="complaint-cost" name="resolutionCost" min="0" step="0.01" value="0" inputmode="decimal">
+            </div>
+        <p class="form-error" role="alert" data-admin-form-error hidden></p>
+      </div>
+      <footer class="dialog__footer">
+        <button class="btn" type="button" data-action="dialog-close">Cancelar</button>
+        <button class="btn btn--primary" type="submit">
+          <span class="btn__spinner" aria-hidden="true"></span>
+          <span>Abrir queja</span>
+        </button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- ===== Diálogo: pieza pedida por un cliente ===== -->
+  <dialog class="dialog" data-admin-request-dialog aria-labelledby="request-dialog-title">
+    <form class="form dialog__panel" method="dialog" data-admin-request-form>
+      <header class="dialog__header">
+        <h2 class="dialog__title" id="request-dialog-title">Pieza pedida por un cliente</h2>
+      </header>
+      <div class="dialog__body form__body">
+        <div class="form-grid">
+            <div class="form-field form-grid__wide">
+              <label class="form-field__label" for="request-name">Pieza</label>
+              <input class="control" type="text" id="request-name" name="name" required maxlength="120" autocomplete="off">
+            </div>
+            <div class="form-field form-grid__wide">
+              <label class="form-field__label" for="request-vehicle">Vehículo</label>
+              <input class="control" type="text" id="request-vehicle" name="vehicle" required maxlength="120" autocomplete="off">
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="request-quantity">Cantidad</label>
+              <input class="control" type="number" id="request-quantity" name="quantity" min="1" step="1" value="1" required inputmode="numeric">
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="request-priority">Prioridad</label>
+              <select class="control" id="request-priority" name="priority"><option value="Alta">Alta</option><option value="Media" selected>Media</option><option value="Baja">Baja</option></select>
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="request-price">Precio estimado u. (US$)</label>
+              <input class="control" type="number" id="request-price" name="estimatedPrice" min="0" step="0.01" value="0" inputmode="decimal">
+            </div>
+          <div class="form-field" data-admin-role="dueno" hidden>
+            <label class="form-field__label" for="request-cost">Costo estimado u. (US$)</label>
+            <input class="control" type="number" id="request-cost" name="estimatedCost" min="0" step="0.01" value="0" inputmode="decimal">
+          </div>
+          <div class="form-field form-grid__wide" data-admin-role="dueno" hidden>
+            <label class="form-field__label" for="request-supplier">Proveedor o país (opcional)</label>
+            <input class="control" type="text" id="request-supplier" name="supplier" maxlength="120" autocomplete="off">
+          </div>
+        </div>
+        <p class="form-error" role="alert" data-admin-form-error hidden></p>
+      </div>
+      <footer class="dialog__footer">
+        <button class="btn" type="button" data-action="dialog-close">Cancelar</button>
+        <button class="btn btn--primary" type="submit">
+          <span class="btn__spinner" aria-hidden="true"></span>
+          <span>Añadir a la requisa</span>
+        </button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- ===== Diálogo: nuevo usuario ===== -->
+  <dialog class="dialog" data-admin-user-dialog aria-labelledby="user-dialog-title">
+    <form class="form dialog__panel" method="dialog" data-admin-user-form>
+      <header class="dialog__header">
+        <h2 class="dialog__title" id="user-dialog-title">Nuevo usuario</h2>
+      </header>
+      <div class="dialog__body form__body">
+            <div class="form-field">
+              <label class="form-field__label" for="user-username">Usuario (minúsculas, números, punto, guion)</label>
+              <input class="control control--mono" type="text" id="user-username" name="username" required minlength="3" maxlength="40" pattern="[a-z0-9._\-]{3,40}" autocomplete="off" autocapitalize="none" spellcheck="false">
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="user-display-name">Nombre</label>
+              <input class="control" type="text" id="user-display-name" name="displayName" required maxlength="60" autocomplete="off">
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="user-role">Rol</label>
+              <select class="control" id="user-role" name="role" required><option value="vendedor">Vendedor</option><option value="dueno">Dueño</option></select>
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="user-password">Contraseña (mínimo 10 caracteres)</label>
+              <input class="control" type="password" id="user-password" name="password" required minlength="10" maxlength="256" autocomplete="new-password">
+            </div>
+        <p class="form-error" role="alert" data-admin-form-error hidden></p>
+      </div>
+      <footer class="dialog__footer">
+        <button class="btn" type="button" data-action="dialog-close">Cancelar</button>
+        <button class="btn btn--primary" type="submit">
+          <span class="btn__spinner" aria-hidden="true"></span>
+          <span>Crear usuario</span>
+        </button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- ===== Diálogo: restablecer la contraseña de un usuario ===== -->
+  <dialog class="dialog dialog--narrow" data-admin-user-reset-dialog aria-labelledby="user-reset-dialog-title">
+    <form class="form dialog__panel" method="dialog" data-admin-user-reset-form>
+      <header class="dialog__header">
+        <h2 class="dialog__title" id="user-reset-dialog-title">Restablecer contraseña</h2>
+        <p class="dialog__subtitle" data-admin-user-reset-summary></p>
+      </header>
+      <div class="dialog__body form__body">
+            <div class="form-field">
+              <label class="form-field__label" for="user-reset-password">Contraseña nueva (mínimo 10 caracteres)</label>
+              <input class="control" type="password" id="user-reset-password" name="password" required minlength="10" maxlength="256" autocomplete="new-password">
+            </div>
+        <p class="form__hint">Al guardarla se cierran las sesiones abiertas de ese usuario.</p>
+        <p class="form-error" role="alert" data-admin-form-error hidden></p>
+      </div>
+      <footer class="dialog__footer">
+        <button class="btn" type="button" data-action="dialog-close">Cancelar</button>
+        <button class="btn btn--primary" type="submit">
+          <span class="btn__spinner" aria-hidden="true"></span>
+          <span>Restablecer</span>
+        </button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- ===== Diálogo: cambiar mi contraseña ===== -->
+  <dialog class="dialog dialog--narrow" data-admin-password-dialog aria-labelledby="password-dialog-title">
+    <form class="form dialog__panel" method="dialog" data-admin-password-form>
+      <header class="dialog__header">
+        <h2 class="dialog__title" id="password-dialog-title">Cambiar contraseña</h2>
+      </header>
+      <div class="dialog__body form__body">
+            <div class="form-field">
+              <label class="form-field__label" for="password-current">Contraseña actual</label>
+              <input class="control" type="password" id="password-current" name="currentPassword" required maxlength="256" autocomplete="current-password">
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="password-new">Contraseña nueva (mínimo 10 caracteres)</label>
+              <input class="control" type="password" id="password-new" name="newPassword" required minlength="10" maxlength="256" autocomplete="new-password">
+            </div>
+            <div class="form-field">
+              <label class="form-field__label" for="password-confirm">Repite la contraseña nueva</label>
+              <input class="control" type="password" id="password-confirm" name="confirmPassword" required minlength="10" maxlength="256" autocomplete="new-password">
+            </div>
+        <p class="form-error" role="alert" data-admin-form-error hidden></p>
+      </div>
+      <footer class="dialog__footer">
+        <button class="btn" type="button" data-action="dialog-close">Cancelar</button>
+        <button class="btn btn--primary" type="submit">
+          <span class="btn__spinner" aria-hidden="true"></span>
+          <span>Cambiar contraseña</span>
         </button>
       </footer>
     </form>

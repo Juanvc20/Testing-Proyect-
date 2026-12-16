@@ -9,6 +9,7 @@ const COLLECTION_KEYS = Object.freeze({
   requests: 'id',
   movements: 'id',
   usedVehicles: 'sku',
+  users: 'id',
 });
 const COLLECTION_NAMES = Object.keys(COLLECTION_KEYS);
 const INITIALIZED_META = 'collections';

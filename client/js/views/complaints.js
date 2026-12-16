@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { html, raw, formatMoney, formatDate } from '../format.js';
+import { html, raw, formatMoney, formatMoneyOrDash, formatDate } from '../format.js';
 import { pill, kpis, toast, loading, errorNotice, isUnauthorized, authRequiredView } from '../components/ui.js';
 
 const STATUSES = ['Abierta', 'En proceso', 'Resuelta'];
@@ -31,11 +31,11 @@ export async function render(el, _params, { isCurrent }) {
   async function load() {
     const [{ items, open, resolutionCostTotal }, orders] = await Promise.all([api.complaints(), api.orders()]);
     if (!isCurrent()) return;
-    const exposure = items.filter((c) => c.status !== 'Resuelta').reduce((s, c) => s + c.resolutionCost, 0);
+    const exposure = items.filter((c) => c.status !== 'Resuelta').reduce((s, c) => s + c.resolutionCost, 0); // NaN si el servidor redactó el costo (vendedor)
     $('#kpis').innerHTML = html`${kpis([
       [open, 'quejas abiertas', `de ${items.length} registradas`],
-      [formatMoney(exposure), 'costo pendiente', 'quejas sin resolver'],
-      [formatMoney(resolutionCostTotal), 'costo total de soluciones', ''],
+      [formatMoneyOrDash(exposure), 'costo pendiente', 'quejas sin resolver'],
+      [formatMoneyOrDash(resolutionCostTotal), 'costo total de soluciones', ''],
     ])}`;
     $('#rows').innerHTML = items.length ? html`${items.map((c) => raw(html`<tr>
       <td class="mono">${c.id}<span class="sub">${formatDate(c.createdAt)}</span></td>
@@ -43,13 +43,13 @@ export async function render(el, _params, { isCurrent }) {
       <td class="num">${formatMoney(c.orderAmount)}</td>
       <td class="wrap">${c.detail}</td>
       <td class="wrap">${c.action || '—'}</td>
-      <td class="num">${formatMoney(c.resolutionCost)}</td>
+      <td class="num">${formatMoneyOrDash(c.resolutionCost)}</td>
       <td><div style="display:grid;gap:6px">${pill(c.status)}
         <select data-status="${c.id}" aria-label="Cambiar estado de ${c.id}">
           ${STATUSES.map((s) => raw(html`<option ${s === c.status ? 'selected' : ''}>${s}</option>`))}
         </select></div></td>
     </tr>`))}` : html`<tr><td colspan="7" class="empty">No hay quejas registradas.</td></tr>`;
-    $('#foot').innerHTML = html`<tr><td colspan="5">Costo total de las soluciones</td><td class="num">${formatMoney(resolutionCostTotal)}</td><td></td></tr>`;
+    $('#foot').innerHTML = html`<tr><td colspan="5">Costo total de las soluciones</td><td class="num">${formatMoneyOrDash(resolutionCostTotal)}</td><td></td></tr>`;
     $('#qj-order').innerHTML = html`${orders.map((o) => raw(html`<option value="${o.id}">${o.id} · ${o.customer} · ${formatMoney(o.total)}</option>`))}`;
   }
 

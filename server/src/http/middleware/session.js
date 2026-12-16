@@ -35,14 +35,14 @@ export function isSecureRequest(req) {
 
 /**
  * Middlewares de sesión basados en AuthService.
- * - `attachAdmin` deja `res.locals.admin = { email }` si la cookie es válida (y `res.locals.sessionToken`).
+ * - `attachAdmin` deja `res.locals.admin = { id, username, email, displayName, role, builtIn }` si la cookie es válida y el usuario sigue activo (y `res.locals.sessionToken`).
  * - `requireAdmin` corta con 401 si no hay sesión.
  */
 export function createSessionMiddleware(auth) {
   const attachAdmin = (req, res, next) => {
     const token = parseCookies(req.headers.cookie).get(SESSION_COOKIE_NAME);
-    const email = auth.verifySession(token);
-    res.locals.admin = email ? { email } : null;
+    const session = auth.sessionOf(token);
+    res.locals.admin = session?.principal ?? null;
     res.locals.sessionToken = token;
     next();
   };

@@ -1,5 +1,7 @@
 import { CATEGORIES, UNIVERSAL_BRAND, fitsVehicle, toPartView, toPublicPartView } from '../domain/part.js';
 import { ValidationError } from '../domain/errors.js';
+import { AUDIENCES } from '../domain/roles.js';
+import { redactPart, SELLER_HIDDEN_PART_FIELDS } from '../domain/redaction.js';
 
 const PUBLIC_SORTABLE = ['sku', 'name', 'brand', 'category', 'condition', 'origin', 'stock', 'price'];
 const INTERNAL_SORTABLE = ['cost', 'margin', 'stockValue', 'supplier'];
@@ -7,26 +9,33 @@ const SORTABLE = new Set([...PUBLIC_SORTABLE, ...INTERNAL_SORTABLE]);
 const PUBLIC_STATUSES = new Set(['almacen', 'transito']);
 
 /**
+ * Audiencia de una consulta: `audience` ('public' | 'seller' | 'owner') manda; `admin: true` equivale a 'owner'.
+ * El público recibe la vista pública; el vendedor la de administrador sin costo, margen ni proveedor.
+ */
+const audienceFrom = ({ admin = false, audience } = {}) => audience ?? (admin ? AUDIENCES.OWNER : AUDIENCES.PUBLIC);
+
+/**
  * Búsqueda en el catálogo: filtros, orden y datos para los selectores de la tienda.
- * Sin `admin`, devuelve la vista pública y no permite consultas que revelen campos internos.
+ * Sin sesión, devuelve la vista pública y no permite consultas que revelen campos internos;
+ * con rol de vendedor tampoco se puede ordenar ni buscar por lo que no ve (costo, margen, proveedor).
  */
 export class CatalogService {
   constructor({ parts }) { this.parts = parts; }
 
-  search(filters = {}, { admin = false } = {}) {
-    if (!admin) assertPublicQuery(filters);
+  search(filters = {}, options = {}) {
+    const audience = audienceFrom(options);
+    if (audience === AUDIENCES.PUBLIC) assertPublicQuery(filters);
+    if (audience === AUDIENCES.SELLER) assertSellerQuery(filters);
     const f = normalizeFilters(filters);
-    const view = admin ? toPartView : toPublicPartView;
     const items = this.parts.findAll()
-      .filter((p) => matches(p, f, { admin }))
-      .map(view)
+      .filter((p) => matches(p, f, { admin: audience === AUDIENCES.OWNER }))
+      .map(viewFor(audience))
       .sort(comparator(f.sort, f.dir));
     return { total: items.length, items };
   }
 
-  getPart(sku, { admin = false } = {}) {
-    const part = this.parts.getById(sku);
-    return admin ? toPartView(part) : toPublicPartView(part);
+  getPart(sku, options = {}) {
+    return viewFor(audienceFrom(options))(this.parts.getById(sku));
   }
 
   categories() {
@@ -93,6 +102,19 @@ function assertPublicQuery(q) {
   if (INTERNAL_SORTABLE.includes(q.sort)) errors.push(`no se puede ordenar por ${q.sort}`);
   if (q.status && !PUBLIC_STATUSES.has(q.status)) errors.push(`status debe ser uno de: ${[...PUBLIC_STATUSES].join(', ')}`);
   if (errors.length) throw new ValidationError('La consulta no es válida', errors);
+}
+
+function viewFor(audience) {
+  if (audience === AUDIENCES.OWNER) return toPartView;
+  if (audience === AUDIENCES.SELLER) return (part) => redactPart(toPartView(part), audience);
+  return toPublicPartView;
+}
+
+/** El vendedor no ve costo, margen ni proveedor: ordenar por ellos permitiría inferirlos. */
+function assertSellerQuery(q) {
+  if (SELLER_HIDDEN_PART_FIELDS.includes(q.sort)) {
+    throw new ValidationError('La consulta no es válida', [`no se puede ordenar por ${q.sort}`]);
+  }
 }
 
 function matches(p, f, { admin }) {

@@ -1,0 +1,51 @@
+/* Etapa 5: roles, Quejas, Requisa y Usuarios del panel. Solo usa los tokens existentes. */
+
+/*
+  Elementos que dependen del rol (data-admin-role): el JS los muestra o los oculta con el atributo hidden.
+  Excepción comentada a los selectores planos: este selector de atributos va después de shell.css y tables.css
+  para que `hidden` gane también sobre `display: grid` de las vistas y de las celdas en modo tarjeta.
+*/
+[data-admin-role][hidden] {
+  display: none;
+}
+
+.view__text--note {
+  font-size: .9rem;
+}
+
+.view__subtitle {
+  margin-block-start: .5rem;
+  font-size: 1.15rem;
+}
+
+.form__hint {
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+/* Estado de una cuenta: color + texto + punto, como el estado de los pedidos. */
+.status-pill[data-state="activo"] {
+  --tone: var(--ok);
+  --tone-bg: var(--ok-bg);
+}
+
+.status-pill[data-state="inactivo"] {
+  --tone: var(--bad);
+  --tone-bg: var(--bad-bg);
+}
+
+/* Aviso cuando un rol abre por URL una vista que no le corresponde. */
+.forbidden {
+  display: grid;
+  gap: .75rem;
+  max-inline-size: 40rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid var(--bad);
+  border-radius: var(--admin-radius-lg);
+  background: var(--bad-bg);
+  color: var(--fg);
+}
+
+.forbidden__title {
+  font-size: clamp(1.25rem, 3vw, 1.6rem);
+}

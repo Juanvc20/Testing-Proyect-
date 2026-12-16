@@ -71,6 +71,9 @@ export function mountOrdersView(root, { toast, confirmAction }) {
   statusFilter.addEventListener('change', repaint);
 
   return {
+    /** Pedidos conocidos (para el selector de Quejas). */
+    list: () => [...orders.values()],
+
     /** Vuelve a pedir todos los pedidos (carga inicial, evento en vivo o reconexión). */
     async reload() {
       try {

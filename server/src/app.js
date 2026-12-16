@@ -8,6 +8,7 @@ import { ComplaintService } from './services/complaintService.js';
 import { StockService } from './services/stockService.js';
 import { StockLedger } from './services/stockLedger.js';
 import { UsedVehicleService } from './services/usedVehicleService.js';
+import { UserService } from './services/userService.js';
 import { AuthService } from './services/authService.js';
 import { EventBus } from './services/eventBus.js';
 import { createApiRouter } from './http/routes.js';
@@ -27,7 +28,8 @@ export function createServices(store, { clock, admin } = {}) {
   const ledger = new StockLedger({ ...repos, events, clock });
   return {
     events,
-    auth: new AuthService({ ...admin, clock }),
+    auth: new AuthService({ ...admin, users: repos.users, clock }),
+    users: new UserService({ users: repos.users, ownerEmail: admin?.adminEmail, clock }),
     catalog: new CatalogService(repos),
     inventory: new InventoryService({ ...repos, ledger, events, clock }),
     stock: new StockService({ ...repos, ledger, events, clock }),
@@ -52,7 +54,7 @@ export function createApp({ store, clientDir, clock, admin, heartbeatMs, trustPr
   app.use('/api', requireSameOrigin);
   app.use(express.json({ limit: '100kb' }));
 
-  app.use('/api', createApiRouter(services, { requireAdmin: session.requireAdmin, heartbeatMs }));
+  app.use('/api', createApiRouter(services, { heartbeatMs }));
   app.use('/api', notFound);
 
   if (clientDir) {

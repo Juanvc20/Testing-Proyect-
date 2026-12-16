@@ -254,3 +254,31 @@ D-17 parcial, el selector de `D-19` si exige romper la regla de estado por fila,
 - `dialog[data-admin-order-dialog]` (detalle y acciones `data-action="order-pay|order-ship|order-deliver|order-cancel"`, error en `data-admin-form-error`) y `dialog[data-admin-payment-dialog]` con `form[data-admin-payment-form]` (campos `method`, `reference`). Cancelar usa `confirmDialog`.
 - Estilos nuevos: `client/css/admin/orders.css` (panel) y `client/css/orders.css` (carrito). No se tocan `tokens.css`, `base.css`, `layout.css` ni `components.css`.
 - Carrito: campos `customer`, `phone` (`type="tel"`, `required`), `delivery` (radios), `address` (visible y obligatoria con envío) y `notes`; confirmación con número de pedido, estado «Pendiente» y aviso de contacto del negocio. `api.orders()` sigue devolviendo la lista que usa el selector de quejas.
+
+## 12. Etapa 5: roles y usuarios
+
+- Roles: `dueno` y `vendedor`. El administrador del `.env` es el **Dueño integrado** (sin registro en la base, no editable; su contraseña se cambia con `npm run admin:setup`).
+- Colección `users` (clave `id`, `US-0001` con `nextId('US')`): `{ id, username, displayName, role, active, passwordHash, sessionVersion, createdAt, updatedAt, lastLoginAt? }`. `username` 3–40 en `[a-z0-9._-]`, minúsculas, único y distinto de ADMIN_EMAIL; `displayName` 1–60; contraseña 10–256 y distinta del usuario. Vista de API: sin `passwordHash` ni `sessionVersion`.
+- Sesión: token `{ email (usuario), exp, jti, role, uid?, sv? }`. Cada petición revalida: sin `uid` es el Dueño integrado (también tokens anteriores sin rol); con `uid` el usuario debe existir, estar activo y coincidir en `sessionVersion`, rol y usuario.
+- Políticas por ruta (`access.js`): `public`, `session` (cualquier sesión), `staff` (Dueño o vendedor), `owner`. 401 `"Inicia sesión para continuar"`; 403 `"Tu rol (Vendedor) no tiene permiso para esta acción"`.
+
+| Ruta | Política |
+|---|---|
+| `GET /health`, `/events`, `/categories`, `/vehicles`, `/origins`, `GET /parts`, `/parts/:sku`, `GET /used-vehicles*`, `POST /orders`, `POST /admin/login`, `POST /admin/logout` | public (`/parts*` devuelve vista pública, de vendedor o completa según la sesión) |
+| `GET /admin/me`, `POST /admin/password` | session |
+| `GET /inventory/summary`, `/orders*` (gestión), `/requisition/*`, `/complaints*`, `POST|PUT|PATCH|DELETE /used-vehicles*` | staff (con redacción para el vendedor) |
+| `POST|PUT|DELETE /parts*`, `POST /parts/:sku/stock`, `PATCH /parts/:sku/price`, `GET /movements`, `/users*` | owner |
+
+### 12.1 API de usuarios (solo Dueño)
+- `GET /api/users` → `{ total, items: [UserView], builtInOwner: { username, displayName, role, builtIn } | null }`.
+- `POST /api/users { username, displayName, role, password }` → 201 `UserView`. 400 datos inválidos o campos desconocidos; 409 usuario repetido o reservado.
+- `PATCH /api/users/:id { displayName?, role?, active?, password? }` → 200 `UserView`. 404, 400 (vacío, campo no editable, valores inválidos). Restablecer contraseña, desactivar o cambiar el rol suben `sessionVersion`. 409 si un Dueño guardado intenta desactivarse, degradarse o restablecer su propia contraseña.
+- `POST /api/admin/password { currentPassword, newPassword }` → 204 y cookie nueva. 400 (actual incorrecta, nueva inválida o igual), 429 tras 5 fallos, 403 para el Dueño integrado.
+- `POST /api/admin/login` y `GET /api/admin/me` → `{ id, email, username, displayName, role, builtIn }`.
+
+### 12.2 Redacción para el vendedor
+Ver README «Campos redactados para el vendedor». La lista es la del contrato; añadir un endpoint con datos de costo exige redactarlo en `domain/redaction.js` y probarlo en `roles.test.js`.
+
+### 12.3 Panel
+- Nuevas vistas `quejas`, `requisa` (Dueño y vendedor) y `usuarios` (solo Dueño), con los ganchos `data-admin-complaints-*`, `data-admin-requisition-*`, `data-admin-requests-*`, `data-admin-users-*`. Elementos por rol: `data-admin-role="dueno"` (varios roles separados por espacios), ocultos por defecto con `hidden` y mostrados por JS según `/api/admin/me`. Una vista no permitida por URL muestra `[data-admin-forbidden]`.
+- Diálogos nuevos: `data-admin-complaint-dialog`, `data-admin-request-dialog`, `data-admin-user-dialog`, `data-admin-user-reset-dialog`, `data-admin-password-dialog`. Botón `data-action="password-change"` en la cabecera (solo cuentas guardadas).

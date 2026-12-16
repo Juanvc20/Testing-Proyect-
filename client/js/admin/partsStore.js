@@ -56,7 +56,8 @@ export function createPartsStore() {
     applyPriceEvent(event) {
       const part = parts.get(event.sku);
       if (!part) return;
-      const next = { ...part, price: event.price, margin: marginPercent(event.price, part.cost) };
+      // El vendedor no recibe el costo: sin él no hay margen que recalcular.
+      const next = { ...part, price: event.price, ...(part.cost === undefined ? {} : { margin: marginPercent(event.price, part.cost) }) };
       parts = new Map(parts).set(event.sku, next);
       notify({ kind: 'price', part: next });
     },

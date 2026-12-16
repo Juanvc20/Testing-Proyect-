@@ -29,9 +29,10 @@ Requiere Node.js 20 o superior (se probó con Node.js 26).
 |---|---|---|
 | `/#tienda`, `/#catalogo`, `/#carrito` | Cliente | Buscador por vehículo, catálogo, carrito y compra. Stock y precio se actualizan en vivo |
 | `/#usados` | Cliente | **Vehículos usados de segunda mano**: tarjetas con marca, modelo, año, millaje, precio, descripción y estado (disponible / reservado), con filtros por marca, año y precio. La página principal trae un bloque destacado que lleva aquí |
-| `/admin/login.html` | Administrador | Inicio de sesión (un solo administrador) |
+| `/admin/login.html` | Dueño y vendedores | Inicio de sesión (usuario o correo y contraseña) |
 | `/admin/` | Administrador | Panel lateral con **Inventario** (alta, edición, baja, entradas y salidas de stock), **Movimientos** (historial) y **Precios** (edición de precios con margen), **Vehículos** (`/admin/#vehiculos`: alta, edición, cambio de estado, búsqueda y baja de vehículos usados) y **Pedidos** (`/admin/#pedidos`: estados, registro de pago a mano y cancelación con devolución de stock) |
-| `/#inventario`, `/#requisa`, `/#quejas` | Administrador | Vistas anteriores de la tienda. Sin sesión muestran un aviso con enlace al login |
+| `/admin/#quejas`, `/admin/#requisa`, `/admin/#usuarios` | Dueño y vendedor (Usuarios solo Dueño) | Quejas, Requisa y Usuarios dentro del panel (Etapa 5) |
+| `/#inventario`, `/#requisa`, `/#quejas` | Personal | Vistas anteriores de la tienda. Sin sesión muestran un aviso con enlace al login; con sesión de vendedor muestran «—» donde el servidor redactó costos |
 
 ## Qué hace el stock
 Todo cambio de stock deja un movimiento (`entrada`, `salida`, `ajuste`, `venta`, `alta`, `baja`) con fecha, cantidad, stock resultante y quién lo hizo. El stock nunca queda negativo. Las ventas de clientes también generan su movimiento y cancelar un pedido devuelve el stock con una `entrada`. Cada cambio de stock o precio se emite en vivo por `GET /api/events` (SSE) y la tienda lo refleja sin recargar.
@@ -60,11 +61,11 @@ Las dependencias apuntan hacia adentro: `http → services → domain`. Para pas
 ## API
 Públicas: `GET /api/used-vehicles` y `GET /api/used-vehicles/:sku` (solo `disponible` y `reservado`; un vendido responde 404) · `GET /api/categories` · `GET /api/vehicles` · `GET /api/origins` · `GET /api/parts` y `GET /api/parts/:sku` (vista pública, sin costo, margen ni proveedor) · `POST /api/orders` (compra; limitada a 10 por hora y por IP) · `GET /api/events` (SSE) · `GET /api/health`
 
-Con sesión de administrador (401 sin ella): `POST /api/parts` · `PUT|DELETE /api/parts/:sku` · `POST /api/parts/:sku/stock` · `PATCH /api/parts/:sku/price` · `GET /api/movements` · `GET /api/inventory/summary` · `GET /api/orders` · `GET /api/orders/:id` · `POST /api/orders/:id/payment` · `PATCH /api/orders/:id/status` · `GET|POST /api/complaints` · `PATCH /api/complaints/:id` · `GET /api/requisition/today` · `GET|POST /api/requisition/requests` · `PATCH /api/requisition/requests/:id` · `GET /api/admin/me`. Con sesión, `GET /api/parts*` devuelve la vista completa.
+Con sesión del panel (401 sin ella; algunas rutas solo del Dueño, ver Etapa 5): `POST /api/parts` · `PUT|DELETE /api/parts/:sku` · `POST /api/parts/:sku/stock` · `PATCH /api/parts/:sku/price` · `GET /api/movements` · `GET /api/inventory/summary` · `GET /api/orders` · `GET /api/orders/:id` · `POST /api/orders/:id/payment` · `PATCH /api/orders/:id/status` · `GET|POST /api/complaints` · `PATCH /api/complaints/:id` · `GET /api/requisition/today` · `GET|POST /api/requisition/requests` · `PATCH /api/requisition/requests/:id` · `GET /api/admin/me`. Con sesión, `GET /api/parts*` devuelve la vista completa.
 
 Con sesión, además: `POST /api/used-vehicles` · `PUT|DELETE /api/used-vehicles/:sku` · `PATCH /api/used-vehicles/:sku/status`. Con sesión, `GET /api/used-vehicles*` devuelve también los vendidos y las fechas de alta y actualización.
 
-Sesión: `POST /api/admin/login` · `POST /api/admin/logout`.
+Sesión: `POST /api/admin/login` · `POST /api/admin/logout` · `POST /api/admin/password` · `GET /api/admin/me` (`{ username, displayName, role }`). Usuarios (solo Dueño): `GET /api/users` · `POST /api/users` · `PATCH /api/users/:id`.
 
 ## Etapa 2: vehículos usados
 Sección de vehículos de segunda mano, en la misma aplicación, con la misma base y el mismo panel (el diseño existente no cambia; los estilos nuevos están en `client/css/vehicles.css` y `client/css/admin/vehicles.css`).
@@ -90,3 +91,42 @@ No hay cobro en línea ni proveedor de pagos: el cliente hace el pedido en la we
 - **Tienda**: el carrito pide teléfono, entrega (recogida o envío, con dirección si es envío) y notas, con validación nativa. Al confirmar muestra el número de pedido, el estado «Pendiente» y que el negocio se pondrá en contacto para coordinar el pago y la entrega. No hay consulta pública de pedidos.
 - **Límites contra abuso** del `POST /api/orders` público: **10 pedidos por hora por IP** (a partir del 11.º, `429` con `Retry-After`; solo cuentan los pedidos con el cuerpo válido, también los que luego fallan por falta de stock), **30 líneas por pedido** y **50 unidades por línea**. En Render, con `TRUST_PROXY=1` el límite cuenta por cliente y no por IP del proxy. Los contadores viven en memoria: se reinician al reiniciar el servidor.
 - **Pedidos anteriores a la Etapa 4** (los de `db.json` o del seed que no tienen `status`): al leerlos se tratan como `entregado`, con `phone`, `delivery`, `address` y `notes` vacíos, sin historial ni pago. El archivo no se migra ni se modifica; son estados finales, así que no se pueden cancelar ni cambiar.
+
+## Etapa 5: roles y usuarios en el panel
+Dos roles, mismo panel y mismo diseño. Los estilos nuevos están en `client/css/admin/staff.css`.
+
+- **Dueño integrado**: el administrador del `.env` (`ADMIN_EMAIL` / `ADMIN_PASSWORD_HASH`) sigue entrando igual. No vive en la base de datos, no aparece en la lista de usuarios y no se edita ni se desactiva desde el panel. **Su contraseña se cambia con `npm run admin:setup`** (y reiniciando el servidor).
+- **Cuentas guardadas** (colección `users`, ids `US-0001`…): las crea el Dueño en el panel (**Usuarios**, solo Dueño). Campos: `username` (3–40, minúsculas, `[a-z0-9._-]`, único y distinto del ADMIN_EMAIL), `displayName` (1–60), `role` (`dueno` | `vendedor`), `active`, contraseña (scrypt, mínimo 10 caracteres y distinta del usuario) y fechas. La API nunca devuelve el hash ni la versión de sesión.
+- **Login**: el campo «Usuario» acepta el correo del Dueño integrado o el usuario de una cuenta guardada activa. Mismo mensaje y mismo coste de verificación si el usuario no existe o está inactivo (se verifica un hash señuelo), y se mantiene el límite de 5 intentos fallidos por IP.
+- **Sesiones**: el token firmado lleva usuario y rol, y **en cada petición** se revalida contra la base (usuario existente, activo, `sessionVersion` y rol iguales). Desactivar, restablecer la contraseña o cambiar el rol suben `sessionVersion` y cortan las sesiones abiertas (también las conexiones en vivo). Un Dueño guardado puede crear usuarios pero no desactivarse, degradarse ni restablecer su propia contraseña desde la tabla (409); para esto último usa «Cambiar contraseña».
+- **Cambiar contraseña** (cuentas guardadas): botón en la cabecera → `POST /api/admin/password { currentPassword, newPassword }`; la sesión actual sigue viva con una cookie nueva y las demás se cierran. Tras 5 intentos fallidos con la actual, 429. El Dueño integrado recibe 403 con la instrucción de `admin:setup`.
+- **Auditoría**: movimientos de stock, pagos e historial de pedidos guardan como `actor` el usuario de quien actuó (o el correo del Dueño integrado).
+
+### Matriz de permisos
+| Área | Dueño | Vendedor |
+|---|---|---|
+| Pedidos (ver, registrar pago, enviado, entregado, cancelar) | Sí | Sí |
+| Quejas (ver, crear, cambiar estado) | Sí, con costo de la solución | Sí, sin costo de la solución |
+| Requisa (ver, solicitudes de clientes, marcar pedida) | Sí, con costos y proveedor | Sí, sin costos ni proveedor |
+| Vehículos usados (alta, edición, estado, baja) | Sí | Sí |
+| Inventario | Lectura y escritura | Solo lectura, sin costo, margen ni proveedor |
+| Entradas y salidas de stock, precios, alta, edición y baja de piezas | Sí | No (403) |
+| Movimientos | Sí | No (403) |
+| Resumen de inventario | Completo | Sin valor a costo |
+| Usuarios | Sí | No (403) |
+
+La autorización se aplica en el **servidor**: cada ruta de `/api` declara una política (`guard.public | session | staff | owner`, en `server/src/http/middleware/access.js`); 401 sin sesión y 403 con mensaje claro si el rol no alcanza. Ocultar menús en el panel es solo comodidad. `server/tests/roles.test.js` recorre el enrutador y falla si una ruta no declara política o no está en la matriz ruta × rol (anónimo, vendedor, Dueño integrado, Dueño guardado).
+
+### Campos redactados para el vendedor
+- `GET /api/parts`, `GET /api/parts/:sku`: sin `cost`, `margin` ni `supplier`. No puede ordenar por esos campos (400) y la búsqueda `q` no mira el proveedor.
+- `GET /api/inventory/summary`: sin `valueAtCost` ni `transitValueAtCost`.
+- `GET /api/requisition/today`: líneas sin `unitCost` ni `supplier`; totales sin `purchaseTotal`.
+- `GET|POST /api/requisition/requests`, `PATCH /api/requisition/requests/:id`: sin `estimatedCost` ni `supplier`. Si el vendedor intenta fijarlos al crear, 403.
+- `GET|POST /api/complaints`, `PATCH /api/complaints/:id`: sin `resolutionCost` (es un gasto del negocio) y sin `resolutionCostTotal`. Si intenta fijar un costo al crear, 403.
+- SSE (`/api/events`), pedidos, vehículos usados: no llevan datos de costo, no necesitan redacción.
+- Quedan visibles para el vendedor: precio, stock, stock mínimo, ubicación, unidades vendidas, valor del stock a precio de venta, ingresos por ventas y venta potencial de la requisa.
+
+### Límites
+- El Dueño integrado no se gestiona desde el panel. No hay recuperación de contraseña por correo: la restablece el Dueño. No hay eliminación de usuarios (solo desactivar). No hay SSE de usuarios ni de quejas: esas vistas se refrescan al abrirlas.
+- Las sesiones cerradas siguen en `revoked-sessions.json`; las de usuarios desactivados no lo necesitan porque se revalidan contra la base.
+- Bases existentes: `db.json` sin `users` arranca con la colección vacía; en PostgreSQL la colección nueva se inicializa vacía.

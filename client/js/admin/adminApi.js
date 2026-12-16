@@ -62,4 +62,18 @@ export const adminApi = {
   registerOrderPayment: (id, payment) => request(`/orders/${encodeURIComponent(id)}/payment`, { method: 'POST', body: payment }),
   changeOrderStatus: (id, status) => request(`/orders/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status } }),
   movements: (filters) => request(`/movements${query(filters)}`),
+
+  complaints: () => request('/complaints'),
+  createComplaint: (complaint) => request('/complaints', { method: 'POST', body: complaint }),
+  changeComplaintStatus: (id, status) => request(`/complaints/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status } }),
+
+  requisition: () => request('/requisition/today'),
+  requisitionRequests: () => request('/requisition/requests'),
+  createRequisitionRequest: (input) => request('/requisition/requests', { method: 'POST', body: input }),
+  changeRequestStatus: (id, status) => request(`/requisition/requests/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status } }),
+
+  users: () => request('/users'),
+  createUser: (user) => request('/users', { method: 'POST', body: user }),
+  updateUser: (id, changes) => request(`/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: changes }),
+  changePassword: (currentPassword, newPassword) => request('/admin/password', { method: 'POST', body: { currentPassword, newPassword } }),
 };

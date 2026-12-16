@@ -1,5 +1,6 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { PASSWORD_MIN_LENGTH } from '../domain/user.js';
 
 const scryptAsync = promisify(scrypt);
 
@@ -17,7 +18,7 @@ const SALT_BYTES = 16;
 const MEMORY_LIMIT_FACTOR = 256; // maxmem = 128 * N * r * 2, con margen
 const HEX_PATTERN = /^[0-9a-f]+$/;
 
-export const MIN_PASSWORD_LENGTH = 10;
+export const MIN_PASSWORD_LENGTH = PASSWORD_MIN_LENGTH;
 
 /** Devuelve el hash de la contraseña, con sal aleatoria. */
 export async function hashPassword(password) {

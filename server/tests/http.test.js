@@ -67,10 +67,12 @@ describe('Login HTTP', () => {
     const client = createClient(server.baseUrl);
     const res = await client.post('/api/admin/login', { email: admin.email, password: admin.password });
     assert.equal(res.status, 200);
-    assert.deepEqual(res.json, { email: admin.email });
+    assert.deepEqual(res.json, {
+      id: null, email: admin.email, username: admin.email, displayName: 'Dueño', role: 'dueno', builtIn: true,
+    });
     assert.match(res.setCookie, /^autocore_admin=[^;]+; Path=\/; HttpOnly; SameSite=Strict; Max-Age=28800$/);
     const me = await client.get('/api/admin/me');
-    assert.deepEqual([me.status, me.json], [200, { email: admin.email }]);
+    assert.deepEqual([me.status, me.json], [200, res.json]);
   });
 
   test('credenciales incorrectas: 401 con el mismo mensaje para correo y contraseña', async () => {

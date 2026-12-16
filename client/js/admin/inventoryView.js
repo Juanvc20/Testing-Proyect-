@@ -4,6 +4,7 @@ import { formatMoney } from './formatters.js';
 import { createKeyedRows } from './keyedRows.js';
 import { createPartDialog } from './partDialog.js';
 import { createStockDialog } from './stockDialog.js';
+import { applyRoleVisibility, ROLES } from './roles.js';
 
 const LIVE_FLASH_KINDS = new Set(['stock', 'price', 'updated']);
 const ALL_CATEGORIES_LABEL = 'Todas las categorías';
@@ -24,8 +25,8 @@ function nameRowButtons(row, partName) {
   }
 }
 
-/** Vista Inventario: tabla filtrable con alta, edición, baja y movimientos de stock. */
-export function mountInventoryView(root, { store, categories, toast, confirmAction }) {
+/** Vista Inventario: tabla filtrable con alta, edición, baja y movimientos de stock (solo lectura para el vendedor). */
+export function mountInventoryView(root, { store, categories, toast, confirmAction, role = ROLES.OWNER }) {
   const view = requireElement(root, '[data-admin-view="inventario"]');
   const search = requireElement(view, '[data-admin-search]');
   const categoryFilter = requireElement(view, '[data-admin-filter-category]');
@@ -48,6 +49,7 @@ export function mountInventoryView(root, { store, categories, toast, confirmActi
     });
     markLowStock(row, part.stock < part.minStock);
     nameRowButtons(row, part.name);
+    applyRoleVisibility(row, role); // el vendedor ve el inventario en solo lectura: sin acciones por fila
   };
   const table = createKeyedRows({ body, template, keyOf: (part) => part.sku, fill: fillRow });
 

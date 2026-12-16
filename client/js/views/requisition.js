@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { html, raw, formatMoney, formatDate } from '../format.js';
+import { html, raw, formatMoney, formatMoneyOrDash, formatDate } from '../format.js';
 import { pill, kpis, toast, loading, errorNotice, isUnauthorized, authRequiredView } from '../components/ui.js';
 
 /** Requisa diaria: faltantes del almacén + piezas que pidieron los clientes. */
@@ -38,23 +38,23 @@ export async function render(el, _params, { isCurrent }) {
     $('#kpis').innerHTML = html`${kpis([
       [rq.lines.length, 'líneas en la requisa', `${alta} de prioridad alta`],
       [rq.totals.units, 'unidades a pedir', ''],
-      [formatMoney(rq.totals.purchaseTotal), 'costo de compra', 'incluye estimados'],
-      [formatMoney(rq.totals.potentialSales), 'venta potencial', `margen bruto ${formatMoney(rq.totals.potentialSales - rq.totals.purchaseTotal)}`],
+      [formatMoneyOrDash(rq.totals.purchaseTotal), 'costo de compra', 'incluye estimados'],
+      [formatMoney(rq.totals.potentialSales), 'venta potencial', Number.isFinite(rq.totals.purchaseTotal) ? `margen bruto ${formatMoney(rq.totals.potentialSales - rq.totals.purchaseTotal)}` : ''],
     ])}`;
     const star = (l) => (l.estimated ? '*' : '');
     $('#lines').innerHTML = rq.lines.length ? html`${rq.lines.map((l) => raw(html`<tr>
       <td class="wrap"><strong>${l.name}</strong><span class="sub">${l.fitment}${l.partSku ? raw(html` · <span class="mono">${l.partSku}</span>`) : ''}</span></td>
       <td class="wrap">${l.reason}<span class="sub">${l.detail}</span></td>
       <td class="num">${l.quantity}</td>
-      <td class="num">${formatMoney(l.unitCost)}${star(l)}</td>
+      <td class="num">${formatMoneyOrDash(l.unitCost)}${Number.isFinite(l.unitCost) ? star(l) : ''}</td>
       <td class="num price-cell">${formatMoney(l.unitPrice)}${star(l)}</td>
-      <td class="num">${formatMoney(l.quantity * l.unitCost)}</td>
-      <td>${l.supplier}</td>
+      <td class="num">${formatMoneyOrDash(l.quantity * l.unitCost)}</td>
+      <td>${l.supplier ?? '—'}</td>
       <td>${pill(l.priority)}</td>
       <td>${l.requestId ? raw(html`<button class="btn btn--small" type="button" data-ordered="${l.requestId}">Marcar pedida</button>`) : ''}</td>
     </tr>`))}` : html`<tr><td colspan="9" class="empty">Todo el inventario está sobre el mínimo. No hay nada que pedir hoy.</td></tr>`;
     $('#foot').innerHTML = html`<tr><td colspan="5">Total requisa · venta potencial ${formatMoney(rq.totals.potentialSales)}</td>
-      <td class="num">${formatMoney(rq.totals.purchaseTotal)}</td><td colspan="3"></td></tr>`;
+      <td class="num">${formatMoneyOrDash(rq.totals.purchaseTotal)}</td><td colspan="3"></td></tr>`;
   }
 
   $('#lines').addEventListener('click', async (e) => {

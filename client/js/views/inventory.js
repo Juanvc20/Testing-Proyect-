@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { html, raw, formatMoney } from '../format.js';
+import { html, raw, formatMoney, formatMoneyOrDash } from '../format.js';
 import { pill, kpis, toast, loading, errorNotice, isUnauthorized, authRequiredView, STATUS_LABEL } from '../components/ui.js';
 
 const TABS = [['', 'Todo'], ['almacen', 'En almacén'], ['transito', 'Importado'], ['vendido', 'Vendido']];
@@ -34,8 +34,8 @@ export async function render(el, _params, { isCurrent }) {
     const s = await api.inventorySummary();
     if (!isCurrent()) return;
     $('#kpis').innerHTML = html`${kpis([
-      [s.unitsInWarehouse, 'unidades en almacén', `${formatMoney(s.valueAtCost)} a costo · ${formatMoney(s.valueAtPrice)} a venta`],
-      [s.unitsInTransit, 'unidades importadas en camino', `${formatMoney(s.transitValueAtCost)} a costo`],
+      [s.unitsInWarehouse, 'unidades en almacén', `${formatMoneyOrDash(s.valueAtCost)} a costo · ${formatMoney(s.valueAtPrice)} a venta`],
+      [s.unitsInTransit, 'unidades importadas en camino', `${formatMoneyOrDash(s.transitValueAtCost)} a costo`],
       [s.unitsSold, 'unidades vendidas', `${formatMoney(s.salesRevenue)} en ventas`],
       [s.belowMinimum, 'referencias bajo mínimo', 'pasan a la requisa'],
     ])}`;
@@ -63,8 +63,8 @@ export async function render(el, _params, { isCurrent }) {
     <td class="num">${p.inTransit}</td>
     <td class="num">${p.sold}</td>
     <td class="mono">${p.location}</td>
-    <td class="num">${formatMoney(p.cost)}</td>
-    <td class="num price-cell">${formatMoney(p.price)}<span class="sub">margen ${p.margin} %</span></td>
+    <td class="num">${formatMoneyOrDash(p.cost)}</td>
+    <td class="num price-cell">${formatMoney(p.price)}<span class="sub">margen ${p.margin ?? '—'} %</span></td>
     <td class="num">${formatMoney(p.stockValue)}</td>
     <td><button class="btn btn--small" type="button" data-edit="${p.sku}">Editar</button></td>
   </tr>`);

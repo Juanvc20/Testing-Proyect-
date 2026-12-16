@@ -2,38 +2,60 @@
  * Controladores: traducen HTTP ↔ servicios. Sin reglas de negocio aquí.
  * Cada fábrica recibe el servicio que necesita y devuelve sus handlers.
  */
+import { ForbiddenError } from '../domain/errors.js';
+import { AUDIENCES, audienceOf } from '../domain/roles.js';
+import {
+  redactInventorySummary, redactRequisition, redactRequest, redactRequestList, redactComplaint, redactComplaintList,
+  ownerOnlyInputErrors,
+} from '../domain/redaction.js';
 import { buildSessionCookie, buildClearedSessionCookie, isSecureRequest } from './middleware/session.js';
 
 const SET_COOKIE_HEADER = 'Set-Cookie';
 
-/** Correo del administrador autenticado (lo deja el middleware de sesión). */
-const actorOf = (res) => res.locals.admin.email;
+/** Quien actúa, para la auditoría: el usuario (o el correo del Dueño integrado). Lo deja el middleware de sesión. */
+const actorOf = (res) => res.locals.admin.username;
 const isAdmin = (res) => Boolean(res.locals.admin);
+const audienceOfRequest = (res) => audienceOf(res.locals.admin);
+
+/** Quién es el dueño de la sesión, tal como lo ve el panel (nunca incluye datos de acceso). */
+const profileOf = ({ id, username, displayName, role, builtIn }) => ({ id, email: username, username, displayName, role, builtIn });
+
+/** Campos que solo el Dueño puede indicar al crear; con el vendedor se responde 403 en vez de ignorarlos en silencio. */
+function assertOwnerOnlyFields(res, input, fields) {
+  if (audienceOfRequest(res) === AUDIENCES.OWNER) return;
+  const offending = ownerOnlyInputErrors(input, fields);
+  if (offending.length) throw new ForbiddenError(`Solo el Dueño puede indicar: ${offending.join(', ')}`);
+}
 
 export const authController = (auth) => ({
   login: async (req, res) => {
-    const { email, token } = await auth.login(req.body, req.ip);
+    const { token, principal } = await auth.login(req.body, req.ip);
     res.set(SET_COOKIE_HEADER, buildSessionCookie(token, { secure: isSecureRequest(req) }));
-    res.json({ email });
+    res.json(profileOf(principal));
+  },
+  changePassword: async (req, res) => {
+    const { token } = await auth.changePassword(res.locals.admin, req.body, req.ip);
+    res.set(SET_COOKIE_HEADER, buildSessionCookie(token, { secure: isSecureRequest(req) }));
+    res.status(204).end();
   },
   logout: async (req, res) => {
     await auth.logout(res.locals.sessionToken);
     res.set(SET_COOKIE_HEADER, buildClearedSessionCookie({ secure: isSecureRequest(req) }));
     res.status(204).end();
   },
-  me: (req, res) => res.json({ email: actorOf(res) }),
+  me: (req, res) => res.json(profileOf(res.locals.admin)),
 });
 
 export const catalogController = (catalog) => ({
-  list: (req, res) => res.json(catalog.search(req.query, { admin: isAdmin(res) })),
-  get: (req, res) => res.json(catalog.getPart(req.params.sku.toUpperCase(), { admin: isAdmin(res) })),
+  list: (req, res) => res.json(catalog.search(req.query, { audience: audienceOfRequest(res) })),
+  get: (req, res) => res.json(catalog.getPart(req.params.sku.toUpperCase(), { audience: audienceOfRequest(res) })),
   categories: (req, res) => res.json(catalog.categories()),
   vehicles: (req, res) => res.json(catalog.vehicles()),
   origins: (req, res) => res.json(catalog.origins()),
 });
 
 export const inventoryController = (inventory) => ({
-  summary: (req, res) => res.json(inventory.summary()),
+  summary: (req, res) => res.json(redactInventorySummary(inventory.summary(), audienceOfRequest(res))),
   create: async (req, res) => res.status(201).json(await inventory.addPart(req.body, actorOf(res))),
   update: async (req, res) => res.json(await inventory.updatePart(req.params.sku.toUpperCase(), req.body, actorOf(res))),
   remove: async (req, res) => { await inventory.removePart(req.params.sku.toUpperCase(), actorOf(res)); res.status(204).end(); },
@@ -54,16 +76,26 @@ export const orderController = (orders) => ({
 });
 
 export const requisitionController = (requisition) => ({
-  today: (req, res) => res.json(requisition.today()),
-  listRequests: (req, res) => res.json(requisition.listRequests()),
-  createRequest: async (req, res) => res.status(201).json(await requisition.addRequest(req.body)),
-  updateRequest: async (req, res) => res.json(await requisition.updateRequestStatus(req.params.id.toUpperCase(), req.body?.status)),
+  today: (req, res) => res.json(redactRequisition(requisition.today(), audienceOfRequest(res))),
+  listRequests: (req, res) => res.json(redactRequestList(requisition.listRequests(), audienceOfRequest(res))),
+  createRequest: async (req, res) => {
+    assertOwnerOnlyFields(res, req.body, ['estimatedCost', 'supplier']);
+    res.status(201).json(redactRequest(await requisition.addRequest(req.body), audienceOfRequest(res)));
+  },
+  updateRequest: async (req, res) => res.json(redactRequest(
+    await requisition.updateRequestStatus(req.params.id.toUpperCase(), req.body?.status), audienceOfRequest(res),
+  )),
 });
 
 export const complaintController = (complaints) => ({
-  list: (req, res) => res.json(complaints.list()),
-  create: async (req, res) => res.status(201).json(await complaints.open(req.body)),
-  update: async (req, res) => res.json(await complaints.changeStatus(req.params.id.toUpperCase(), req.body?.status)),
+  list: (req, res) => res.json(redactComplaintList(complaints.list(), audienceOfRequest(res))),
+  create: async (req, res) => {
+    assertOwnerOnlyFields(res, req.body, ['resolutionCost']);
+    res.status(201).json(redactComplaint(await complaints.open(req.body), audienceOfRequest(res)));
+  },
+  update: async (req, res) => res.json(redactComplaint(
+    await complaints.changeStatus(req.params.id.toUpperCase(), req.body?.status), audienceOfRequest(res),
+  )),
 });
 
 export const usedVehicleController = (usedVehicles) => ({
@@ -73,4 +105,10 @@ export const usedVehicleController = (usedVehicles) => ({
   update: async (req, res) => res.json(await usedVehicles.update(req.params.sku.toUpperCase(), req.body)),
   changeStatus: async (req, res) => res.json(await usedVehicles.changeStatus(req.params.sku.toUpperCase(), req.body?.status)),
   remove: async (req, res) => { await usedVehicles.remove(req.params.sku.toUpperCase()); res.status(204).end(); },
+});
+
+export const userController = (users) => ({
+  list: (req, res) => res.json(users.list()),
+  create: async (req, res) => res.status(201).json(await users.create(req.body)),
+  update: async (req, res) => res.json(await users.update(req.params.id.toUpperCase(), req.body, res.locals.admin)),
 });

@@ -10,56 +10,93 @@ import { mountMovementsView } from './movementsView.js';
 import { mountVehiclesView } from './vehiclesView.js';
 import { mountOrdersView } from './ordersView.js';
 import { mountPricesView } from './pricesView.js';
+import { mountComplaintsView } from './complaintsView.js';
+import { mountRequisitionView } from './requisitionView.js';
+import { mountUsersView } from './usersView.js';
+import { mountPasswordDialog } from './passwordDialog.js';
+import { applyRoleVisibility, roleLabel, ROLES } from './roles.js';
 import { subscribeLive, onLiveStatus, LIVE_STATUS } from '../live.js';
 
 const MOVEMENTS_REFRESH_DELAY_MS = 400;
+const REQUISITION_HASH = '#requisa';
+const COMPLAINTS_HASH = '#quejas';
 
 /** Arranque del panel: sesión, datos iniciales, vistas y actualización en vivo. */
 async function start() {
   const toast = createToaster(document);
   try {
     const session = await adminApi.me();
-    requireElement(document, '[data-admin-user]').textContent = session.email;
-    await mountPanel(toast);
+    requireElement(document, '[data-admin-user]').textContent = describeSession(session);
+    await mountPanel(toast, session);
   } catch (error) {
     console.error('No se pudo iniciar el panel:', error);
     toast(`No se pudo iniciar el panel: ${error.message}`, { error: true });
   }
 }
 
-async function mountPanel(toast) {
+/** «Ana · Vendedor»; el Dueño integrado (cuyo nombre ya es su rol) se muestra solo como «Dueño». */
+function describeSession({ displayName, role }) {
+  const label = roleLabel(role);
+  return displayName === label ? label : `${displayName} · ${label}`;
+}
+
+async function mountPanel(toast, session) {
+  const { role } = session;
+  const isOwner = role === ROLES.OWNER;
   const confirmAction = createConfirmDialog(document);
   const store = createPartsStore();
 
-  mountNavigation(document);
+  // Menús y vistas que el rol no puede usar se ocultan; el servidor es quien realmente lo impide.
+  applyRoleVisibility(document, role);
+  mountNavigation(document, { role });
   requireElement(document, '[data-action="logout"]').addEventListener('click', logout);
+  const { button: passwordButton } = mountPasswordDialog(document, { toast });
+  passwordButton.hidden = session.builtIn; // el Dueño integrado cambia su contraseña con npm run admin:setup
 
+  // El vendedor no recibe costos ni movimientos: pedirlos solo produciría errores 403.
   const [categories, parts] = await Promise.all([adminApi.categories(), adminApi.parts()]);
   const categoryNames = categories.map((category) => category.name);
 
-  mountInventoryView(document, { store, categories: categoryNames, toast, confirmAction });
-  mountPricesView(document, { store, toast });
-  const movements = mountMovementsView(document, { toast });
+  mountInventoryView(document, { store, categories: categoryNames, toast, confirmAction, role });
+  if (isOwner) mountPricesView(document, { store, toast });
+  const movements = isOwner ? mountMovementsView(document, { toast }) : null;
   const vehicles = mountVehiclesView(document, { toast, confirmAction });
   const orders = mountOrdersView(document, { toast, confirmAction });
+  const complaints = mountComplaintsView(document, { toast, role, getOrders: orders.list });
+  const requisition = mountRequisitionView(document, { toast, role });
+  const users = isOwner ? mountUsersView(document, { toast, confirmAction, currentUserId: session.id }) : null;
   store.replaceAll(parts.items);
-  await Promise.all([movements.reload(), vehicles.reload(), orders.reload()]);
 
-  startLiveUpdates({ store, movements, vehicles, orders, toast });
+  const loaders = [vehicles, orders, complaints, requisition, movements, users].filter(Boolean);
+  await Promise.all(loaders.map((view) => view.reload()));
+
+  const refreshOnShow = (hash, view) => window.addEventListener('hashchange', () => {
+    if (location.hash === hash) view.reload();
+  });
+  refreshOnShow(COMPLAINTS_HASH, complaints);
+  refreshOnShow(REQUISITION_HASH, requisition);
+
+  startLiveUpdates({ store, movements, vehicles, orders, requisition, toast });
 }
 
-function startLiveUpdates({ store, movements, vehicles, orders, toast }) {
+function startLiveUpdates({ store, movements, vehicles, orders, requisition, toast }) {
   const paintStatus = createLiveStatusIndicator(document);
   let movementsTimer;
   const scheduleMovementsReload = () => {
+    if (!movements) return;
     clearTimeout(movementsTimer);
     movementsTimer = setTimeout(movements.reload, MOVEMENTS_REFRESH_DELAY_MS);
+  };
+  // La requisa depende del stock: si se está viendo, se actualiza sola.
+  const reloadRequisitionIfVisible = () => {
+    if (location.hash === REQUISITION_HASH) requisition.reload();
   };
 
   const reloadCatalog = async () => {
     try {
       const { items } = await adminApi.parts();
       store.replaceAll(items);
+      reloadRequisitionIfVisible();
     } catch (error) {
       console.error('No se pudo recargar el catálogo tras un cambio en vivo:', error);
       toast(error.message, { error: true });
@@ -67,7 +104,7 @@ function startLiveUpdates({ store, movements, vehicles, orders, toast }) {
   };
 
   const HANDLERS = {
-    'stock.changed': (data) => { store.applyStockEvent(data); scheduleMovementsReload(); },
+    'stock.changed': (data) => { store.applyStockEvent(data); scheduleMovementsReload(); reloadRequisitionIfVisible(); },
     'price.changed': (data) => store.applyPriceEvent(data),
     'catalog.changed': reloadCatalog,
     'usedVehicle.changed': () => vehicles.reload(),
