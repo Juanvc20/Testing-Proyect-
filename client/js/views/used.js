@@ -1,6 +1,7 @@
 import { api } from '../api.js';
 import { html, raw, formatMoney, formatMileage } from '../format.js';
 import { loading, errorNotice } from '../components/ui.js';
+import { vehicleImage } from '../images.js';
 
 const ROUTE = 'usados';
 const STATUS_PILL = Object.freeze({
@@ -19,8 +20,10 @@ export function statusPill(status) {
 /** Tarjeta de un vehículo usado: marca, modelo, año, millaje, precio, descripción y estado. */
 export function vehicleCard(vehicle) {
   const reserved = vehicle.status === 'reservado';
+  const image = vehicleImage(vehicle);
   return raw(html`
-    <article class="vehicle-card ${reserved ? 'vehicle-card--reserved' : ''}" data-sku="${vehicle.sku}">
+    <article class="vehicle-card ${reserved ? 'vehicle-card--reserved' : ''} ${image ? 'vehicle-card--with-image' : ''}" data-sku="${vehicle.sku}">
+      ${image ? raw(html`<img class="vehicle-card__image" src="${image.src}" alt="${image.alt}" width="${image.width}" height="${image.height}" loading="lazy" decoding="async">`) : ''}
       <header class="vehicle-card__head">
         <h3 class="vehicle-card__title">${vehicle.brand} ${vehicle.model}</h3>
         ${statusPill(vehicle.status)}

@@ -1,4 +1,5 @@
 import { html, raw, formatMoney } from '../format.js';
+import { partImage } from '../images.js';
 
 // ---- Pills: estado expresado con forma y color, no solo con texto ----
 const TONE = {
@@ -28,6 +29,13 @@ export const kpis = (items) => raw(html`<div class="kpis">${items.map(([value, l
   raw(html`<div class="kpi"><b>${value}</b><span>${label}</span>${note ? raw(html`<small>${note}</small>`) : ''}</div>`))}</div>`);
 
 // ---- Tarjeta de producto ----
+/** Miniatura: la ilustración de la categoría si existe; si no, el nombre de la categoría como antes. */
+function productThumb(category) {
+  const image = partImage(category);
+  if (!image) return raw(html`<div class="product__thumb" aria-hidden="true">${category}</div>`);
+  return raw(html`<div class="product__thumb product__thumb--image" aria-hidden="true"><img class="product__image" src="${image.src}" alt="" width="${image.width}" height="${image.height}" loading="lazy" decoding="async"></div>`);
+}
+
 export function productCard(p) {
   const stockNote = p.stock > 0
     ? raw(html`<span class="stock-note ${p.belowMinimum ? 'stock-note--low' : ''}" data-live-stock>${stockLabel(p)}</span>`)
@@ -36,7 +44,7 @@ export function productCard(p) {
       : raw(html`<span class="stock-note stock-note--low" data-live-stock>${stockLabel(p)}</span>`);
   return raw(html`
     <article class="product" data-sku="${p.sku}">
-      <div class="product__thumb" aria-hidden="true">${p.category}</div>
+      ${productThumb(p.category)}
       <div class="product__body">
         <span class="product__name">${p.name}</span>
         <span class="product__fit">${p.brand} · ${p.fitment}</span>

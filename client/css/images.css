@@ -1,0 +1,26 @@
+/* Imágenes de piezas y vehículos. Solo añade; no modifica tokens, base, layout ni components. */
+
+.product__thumb--image {
+  overflow: hidden;
+}
+
+.product__image {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.vehicle-card--with-image {
+  grid-template-rows: auto auto auto 1fr auto;
+}
+
+.vehicle-card__image {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: calc(var(--radius) / 2);
+  background: var(--surface-2);
+}
