@@ -1,10 +1,10 @@
 import {
   validateOrderInput, orderTotal, newOrderState, normalizeOrder, toOrderReceipt, assertTransition,
-  withStatus, validatePayment, validateManualStatus, parseOrderFilters, matchesOrderFilters, ORDER_STATUSES,
+  withStatus, validatePayment, toCustomerOrderView, validateManualStatus, parseOrderFilters, matchesOrderFilters, ORDER_STATUSES,
 } from '../domain/order.js';
 import { MOVEMENT_REASONS, SALE_ACTOR } from '../domain/stockMovement.js';
 import { LIVE_EVENTS, orderChangedPayload } from '../domain/liveEvents.js';
-import { ConflictError } from '../domain/errors.js';
+import { ConflictError, NotFoundError } from '../domain/errors.js';
 import { OrderRateLimiter } from './orderRateLimiter.js';
 
 export const ORDER_CHANGES = Object.freeze({ CREATED: 'created', PAID: 'paid', STATUS: 'status' });
@@ -35,12 +35,28 @@ export class OrderService {
 
   get(id) { return this.#load(id); }
 
+  /** Pedidos de una cuenta de cliente (más recientes primero), en la vista segura del cliente. */
+  listFor(customerId) {
+    return this.orders.findAll()
+      .filter((order) => order.customerId === customerId)
+      .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+      .map(toCustomerOrderView);
+  }
+
+  /** Un pedido de la cuenta. Si no existe o es de otro cliente responde igual (404), para no delatar que existe. */
+  getFor(customerId, id) {
+    const order = this.orders.findById(id);
+    if (!order || order.customerId !== customerId) throw new NotFoundError(`El pedido ${id} no existe`);
+    return toCustomerOrderView(order);
+  }
+
   /**
    * Compra desde la tienda. `clientId` (IP) alimenta el límite de pedidos por hora: se cuenta una vez
    * superada la validación del cuerpo, antes de tocar el stock. Devuelve solo { id, status, total }.
+   * Con `account` (cuenta de cliente con sesión) el pedido se liga a ella y el nombre y el teléfono salen de la cuenta.
    */
-  async placeOrder(input, clientId = INTERNAL_CLIENT) {
-    const { lines, ...contact } = validateOrderInput(input);
+  async placeOrder(input, clientId = INTERNAL_CLIENT, account = null) {
+    const { lines, ...contact } = validateOrderInput(input, { account });
     this.limiter.consume(clientId);
 
     const { order, changes } = await this.orders.transaction(async () => {

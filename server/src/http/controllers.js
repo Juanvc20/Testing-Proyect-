@@ -2,13 +2,16 @@
  * Controladores: traducen HTTP ↔ servicios. Sin reglas de negocio aquí.
  * Cada fábrica recibe el servicio que necesita y devuelve sus handlers.
  */
-import { ForbiddenError } from '../domain/errors.js';
+import { ForbiddenError, UnauthorizedError } from '../domain/errors.js';
 import { AUDIENCES, audienceOf } from '../domain/roles.js';
 import {
   redactInventorySummary, redactRequisition, redactRequest, redactRequestList, redactComplaint, redactComplaintList,
   ownerOnlyInputErrors,
 } from '../domain/redaction.js';
-import { buildSessionCookie, buildClearedSessionCookie, isSecureRequest } from './middleware/session.js';
+import { AUTH_KINDS, LOGIN_REQUIRED_MESSAGE } from '../services/authService.js';
+import {
+  buildSessionCookie, buildClearedSessionCookie, buildCustomerCookie, buildClearedCustomerCookie, isSecureRequest,
+} from './middleware/session.js';
 
 const SET_COOKIE_HEADER = 'Set-Cookie';
 
@@ -27,7 +30,58 @@ function assertOwnerOnlyFields(res, input, fields) {
   if (offending.length) throw new ForbiddenError(`Solo el Dueño puede indicar: ${offending.join(', ')}`);
 }
 
-export const authController = (auth) => ({
+/** Adónde lleva el servidor tras iniciar sesión: el panel para administración, la tienda para clientes. */
+export const REDIRECTS = Object.freeze({ [AUTH_KINDS.ADMIN]: '/admin/', [AUTH_KINDS.CUSTOMER]: '/' });
+
+const secureOption = (req) => ({ secure: isSecureRequest(req) });
+
+/**
+ * Abre la sesión del tipo indicado y borra la cookie del otro tipo (y revoca esa otra sesión si existía):
+ * un navegador nunca conserva a la vez una sesión de administración y una de cliente.
+ */
+async function openSession(auth, req, res, { kind, token }) {
+  const options = secureOption(req);
+  if (kind === AUTH_KINDS.ADMIN) {
+    await auth.logoutCustomer(res.locals.customerToken);
+    res.append(SET_COOKIE_HEADER, buildSessionCookie(token, options));
+    res.append(SET_COOKIE_HEADER, buildClearedCustomerCookie(options));
+    return;
+  }
+  await auth.logout(res.locals.sessionToken);
+  res.append(SET_COOKIE_HEADER, buildCustomerCookie(token, options));
+  res.append(SET_COOKIE_HEADER, buildClearedSessionCookie(options));
+}
+
+const sessionBody = ({ kind, profile }) => ({ kind, redirect: REDIRECTS[kind], profile });
+
+export const authController = (auth, customers) => ({
+  /** Inicio de sesión único: devuelve { kind, redirect, profile } y la cookie del tipo que corresponde. */
+  signIn: async (req, res) => {
+    const result = await auth.signIn(req.body, req.ip);
+    await openSession(auth, req, res, result);
+    res.json(sessionBody({ kind: result.kind, profile: result.kind === AUTH_KINDS.ADMIN ? profileOf(result.principal) : result.customer }));
+  },
+  register: async (req, res) => {
+    const created = await customers.register(req.body, req.ip);
+    const token = auth.startCustomerSession(created);
+    await openSession(auth, req, res, { kind: AUTH_KINDS.CUSTOMER, token });
+    res.status(201).json(sessionBody({ kind: AUTH_KINDS.CUSTOMER, profile: customers.profile(created.id) }));
+  },
+  /** Cierra ambas sesiones (administración y cliente) y borra las dos cookies. */
+  signOut: async (req, res) => {
+    await Promise.all([auth.logout(res.locals.sessionToken), auth.logoutCustomer(res.locals.customerToken)]);
+    const options = secureOption(req);
+    res.append(SET_COOKIE_HEADER, buildClearedSessionCookie(options));
+    res.append(SET_COOKIE_HEADER, buildClearedCustomerCookie(options));
+    res.status(204).end();
+  },
+  session: (req, res) => {
+    if (res.locals.admin) return res.json({ kind: AUTH_KINDS.ADMIN, profile: profileOf(res.locals.admin) });
+    if (res.locals.customer) return res.json({ kind: AUTH_KINDS.CUSTOMER, profile: res.locals.customer });
+    throw new UnauthorizedError(LOGIN_REQUIRED_MESSAGE);
+  },
+
+  // Rutas anteriores del panel (siguen funcionando igual).
   login: async (req, res) => {
     const { token, principal } = await auth.login(req.body, req.ip);
     res.set(SET_COOKIE_HEADER, buildSessionCookie(token, { secure: isSecureRequest(req) }));
@@ -67,10 +121,27 @@ export const stockController = (stock) => ({
   movements: (req, res) => res.json(stock.listMovements(req.query)),
 });
 
+export const customerAccountController = (auth, customers, orders) => ({
+  orders: (req, res) => res.json(orders.listFor(res.locals.customer.id)),
+  order: (req, res) => res.json(orders.getFor(res.locals.customer.id, req.params.id.toUpperCase())),
+  profile: (req, res) => res.json(customers.profile(res.locals.customer.id)),
+  updateProfile: async (req, res) => res.json(await customers.updateProfile(res.locals.customer.id, req.body)),
+  changePassword: async (req, res) => {
+    const { token } = await auth.changeCustomerPassword(res.locals.customer.id, req.body, req.ip);
+    res.set(SET_COOKIE_HEADER, buildCustomerCookie(token, secureOption(req)));
+    res.status(204).end();
+  },
+});
+
+export const customerStaffController = (customers) => ({
+  list: (req, res) => res.json(customers.list(req.query)),
+  update: async (req, res) => res.json(await customers.update(req.params.id.toUpperCase(), req.body)),
+});
+
 export const orderController = (orders) => ({
   list: (req, res) => res.json(orders.list(req.query)),
   get: (req, res) => res.json(orders.get(req.params.id.toUpperCase())),
-  create: async (req, res) => res.status(201).json(await orders.placeOrder(req.body, req.ip)),
+  create: async (req, res) => res.status(201).json(await orders.placeOrder(req.body, req.ip, res.locals.customer)),
   pay: async (req, res) => res.json(await orders.registerPayment(req.params.id.toUpperCase(), req.body, actorOf(res))),
   changeStatus: async (req, res) => res.json(await orders.changeStatus(req.params.id.toUpperCase(), req.body?.status, actorOf(res))),
 });

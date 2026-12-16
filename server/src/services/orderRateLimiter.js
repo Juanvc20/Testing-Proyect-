@@ -3,15 +3,20 @@ import { TooManyRequestsError } from '../domain/errors.js';
 const MS_PER_SECOND = 1000;
 export const MAX_ORDERS_PER_WINDOW = 10;
 export const ORDER_WINDOW_MS = 60 * 60 * 1000;
+const ORDER_LIMIT_MESSAGE = 'Has hecho demasiados pedidos seguidos: espera un rato e inténtalo de nuevo';
 
 /**
- * Límite de pedidos públicos por cliente (IP) dentro de una ventana de tiempo, con el mismo patrón
- * que LoginRateLimiter. Evita que alguien bloquee stock con pedidos falsos. El tiempo se inyecta (tests).
+ * Límite de pedidos públicos por cliente (IP) dentro de una ventana de tiempo, con el mismo patrón que
+ * LoginRateLimiter. Evita que alguien bloquee stock con pedidos falsos. Con otro `message` y otros topes sirve para
+ * cualquier cupo por hora y por IP (p. ej. el registro de cuentas). El tiempo se inyecta (tests).
  */
 export class OrderRateLimiter {
   #orders = new Map();
 
-  constructor({ maxOrders = MAX_ORDERS_PER_WINDOW, windowMs = ORDER_WINDOW_MS, clock = () => new Date() } = {}) {
+  constructor({
+    maxOrders = MAX_ORDERS_PER_WINDOW, windowMs = ORDER_WINDOW_MS, clock = () => new Date(), message = ORDER_LIMIT_MESSAGE,
+  } = {}) {
+    this.message = message;
     this.maxOrders = maxOrders;
     this.windowMs = windowMs;
     this.clock = clock;
@@ -28,7 +33,7 @@ export class OrderRateLimiter {
     if (recent.length >= this.maxOrders) {
       const unblockAt = recent[recent.length - this.maxOrders] + this.windowMs;
       const retryAfterSeconds = Math.max(1, Math.ceil((unblockAt - this.clock().getTime()) / MS_PER_SECOND));
-      throw new TooManyRequestsError('Has hecho demasiados pedidos seguidos: espera un rato e inténtalo de nuevo', retryAfterSeconds);
+      throw new TooManyRequestsError(this.message, retryAfterSeconds);
     }
     this.#orders.set(clientId, [...recent, this.clock().getTime()]);
   }

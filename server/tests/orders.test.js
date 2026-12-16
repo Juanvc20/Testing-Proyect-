@@ -11,7 +11,7 @@ import {
 } from '../src/domain/order.js';
 import { OrderRateLimiter } from '../src/services/orderRateLimiter.js';
 import {
-  seed, ORDER_CONTACT, createTestAdmin, startTestServer, createClient, openEventStream,
+  seed, ORDER_CONTACT, createTestAdmin, startTestServer, createClient, openEventStream, registerCustomer,
 } from './testKit.js';
 
 const ADMIN = 'admin@prueba.test';
@@ -344,10 +344,11 @@ describe('API HTTP de pedidos', () => {
     assert.equal(res.status, 200);
     return client;
   };
+  const shopper = async () => (await registerCustomer(server.baseUrl)).client;
   const buy = (client, input = {}) => client.post('/api/orders', { ...ORDER_CONTACT, lines: [{ sku: SKU_2, quantity: 1 }], ...input });
 
   test('el POST público devuelve 201 con solo id, estado y total (sin teléfono ni dirección)', async () => {
-    const res = await buy(createClient(server.baseUrl), { delivery: 'envio', address: 'Av. Principal 5' });
+    const res = await buy(await shopper(), { delivery: 'envio', address: 'Av. Principal 5' });
     assert.equal(res.status, 201);
     assert.deepEqual(Object.keys(res.json).sort(), ['id', 'status', 'total']);
     assert.equal(res.json.status, 'pendiente');
@@ -355,16 +356,16 @@ describe('API HTTP de pedidos', () => {
   });
 
   test('datos faltantes o inválidos: 400 con la lista de campos', async () => {
-    const client = createClient(server.baseUrl);
+    const client = await shopper();
     const res = await client.post('/api/orders', { lines: [{ sku: SKU_2, quantity: 1 }], delivery: 'envio' });
     assert.equal(res.status, 400);
-    assert.ok(res.json.details.some((d) => d.startsWith('phone')));
     assert.ok(res.json.details.some((d) => d.startsWith('address')));
+    assert.ok(!res.json.details.some((d) => d.startsWith('phone')), 'el teléfono sale de la cuenta');
     assert.equal((await buy(client, { lines: [{ sku: SKU_2, quantity: 51 }] })).status, 400);
   });
 
-  test('gestión sin sesión: 401 en listado, detalle, pago y estado', async () => {
-    const client = createClient(server.baseUrl);
+  test('gestión sin sesión de administración: 401 en listado, detalle, pago y estado (también con sesión de cliente)', async () => {
+    const client = await shopper();
     const { id } = (await buy(client)).json;
     for (const [method, url, body] of [
       ['GET', '/api/orders', undefined], ['GET', `/api/orders/${id}`, undefined],
@@ -378,7 +379,7 @@ describe('API HTTP de pedidos', () => {
 
   test('ciclo con sesión: pago, enviado, entregado; transiciones inválidas dan 409', async () => {
     const admin1 = await loggedIn();
-    const { id } = (await buy(createClient(server.baseUrl))).json;
+    const { id } = (await buy(await shopper())).json;
 
     assert.equal((await admin1.patch(`/api/orders/${id}/status`, { status: 'enviado' })).status, 409);
     assert.equal((await admin1.patch(`/api/orders/${id}/status`, { status: 'pagado' })).status, 400);
@@ -398,7 +399,7 @@ describe('API HTTP de pedidos', () => {
   test('cancelar por HTTP devuelve el stock y deja el movimiento visible; doble cancelación 409', async () => {
     const admin1 = await loggedIn();
     const before = (await admin1.get(`/api/parts/${SKU_2}`)).json.stock;
-    const { id } = (await buy(createClient(server.baseUrl), { lines: [{ sku: SKU_2, quantity: 2 }] })).json;
+    const { id } = (await buy(await shopper(), { lines: [{ sku: SKU_2, quantity: 2 }] })).json;
     assert.equal((await admin1.get(`/api/parts/${SKU_2}`)).json.stock, before - 2);
 
     assert.equal((await admin1.patch(`/api/orders/${id}/status`, { status: 'cancelado' })).status, 200);
@@ -410,7 +411,8 @@ describe('API HTTP de pedidos', () => {
 
   test('GET /api/orders filtra por estado y búsqueda; los antiguos salen entregados', async () => {
     const admin1 = await loggedIn();
-    const { id } = (await buy(createClient(server.baseUrl), { customer: 'Zulema Test', phone: '849 555 0123' })).json;
+    const zulema = await registerCustomer(server.baseUrl, { name: 'Zulema Test', phone: '849 555 0123' });
+    const { id } = (await buy(zulema.client)).json;
     assert.deepEqual((await admin1.get('/api/orders?q=zulema')).json.map((o) => o.id), [id]);
     assert.deepEqual((await admin1.get('/api/orders?q=5550123')).json.map((o) => o.id), [id]);
     assert.ok((await admin1.get('/api/orders?status=pendiente')).json.every((o) => o.status === 'pendiente'));
@@ -421,7 +423,7 @@ describe('API HTTP de pedidos', () => {
 
   test('CSRF: pago y cambio de estado con Origin ajeno reciben 403', async () => {
     const admin1 = await loggedIn();
-    const { id } = (await buy(createClient(server.baseUrl))).json;
+    const { id } = (await buy(await shopper())).json;
     const headers = { Origin: 'http://sitio-malo.example' };
     assert.equal((await admin1.post(`/api/orders/${id}/payment`, { method: 'efectivo' }, { headers })).status, 403);
     assert.equal((await admin1.patch(`/api/orders/${id}/status`, { status: 'cancelado' }, { headers })).status, 403);
@@ -434,7 +436,7 @@ describe('API HTTP de pedidos', () => {
     try {
       await publicStream.waitFor('retry: 3000');
       await adminStream.waitFor('retry: 3000');
-      await buy(createClient(server.baseUrl));
+      await buy(await shopper());
       const received = await adminStream.waitFor('event: order.changed');
       assert.ok(!received.includes(ORDER_CONTACT.phone), 'sin datos del cliente');
       await publicStream.waitFor('event: stock.changed'); // se emite antes que order.changed
@@ -446,7 +448,7 @@ describe('API HTTP de pedidos', () => {
   });
 
   test('límite por IP: tras 10 pedidos en una hora responde 429 con Retry-After y se libera después', async () => {
-    const client = createClient(server.baseUrl);
+    const client = await shopper();
     let last;
     let created = 0;
     for (let i = 0; i < 12; i += 1) {

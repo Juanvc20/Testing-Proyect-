@@ -11,7 +11,7 @@ const PENDING_STATUS = 'pendiente';
  * Vista Pedidos: tabla con búsqueda y filtro de estado, detalle en un diálogo y contador de pendientes
  * en el menú lateral (opcional: si el HTML no trae `[data-admin-orders-pending]`, no se muestra).
  */
-export function mountOrdersView(root, { toast, confirmAction }) {
+export function mountOrdersView(root, { toast, confirmAction, getCustomer }) {
   const view = requireElement(root, '[data-admin-view="pedidos"]');
   const search = requireElement(view, '[data-admin-orders-search]');
   const statusFilter = requireElement(view, '[data-admin-orders-status-filter]');
@@ -60,7 +60,7 @@ export function mountOrdersView(root, { toast, confirmAction }) {
     repaint();
   };
 
-  const dialog = createOrderDialog(root, { toast, confirmAction, onChanged: upsert });
+  const dialog = createOrderDialog(root, { toast, confirmAction, onChanged: upsert, getCustomer });
 
   body.addEventListener('click', (event) => {
     const button = event.target.closest('[data-action="order-view"]');

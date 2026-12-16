@@ -13,6 +13,7 @@ import { mountPricesView } from './pricesView.js';
 import { mountComplaintsView } from './complaintsView.js';
 import { mountRequisitionView } from './requisitionView.js';
 import { mountUsersView } from './usersView.js';
+import { mountCustomersView } from './customersView.js';
 import { mountPasswordDialog } from './passwordDialog.js';
 import { applyRoleVisibility, roleLabel, ROLES } from './roles.js';
 import { subscribeLive, onLiveStatus, LIVE_STATUS } from '../live.js';
@@ -20,6 +21,7 @@ import { subscribeLive, onLiveStatus, LIVE_STATUS } from '../live.js';
 const MOVEMENTS_REFRESH_DELAY_MS = 400;
 const REQUISITION_HASH = '#requisa';
 const COMPLAINTS_HASH = '#quejas';
+const CUSTOMERS_HASH = '#clientes';
 
 /** Arranque del panel: sesión, datos iniciales, vistas y actualización en vivo. */
 async function start() {
@@ -61,25 +63,29 @@ async function mountPanel(toast, session) {
   if (isOwner) mountPricesView(document, { store, toast });
   const movements = isOwner ? mountMovementsView(document, { toast }) : null;
   const vehicles = mountVehiclesView(document, { toast, confirmAction });
-  const orders = mountOrdersView(document, { toast, confirmAction });
+  let customers = null; // se crea después de Pedidos, que le da la lista de pedidos de cada cliente
+  const orders = mountOrdersView(document, { toast, confirmAction, getCustomer: (id) => customers?.get(id) ?? null });
+  customers = mountCustomersView(document, { toast, confirmAction, role, getOrders: orders.list });
   const complaints = mountComplaintsView(document, { toast, role, getOrders: orders.list });
   const requisition = mountRequisitionView(document, { toast, role });
   const users = isOwner ? mountUsersView(document, { toast, confirmAction, currentUserId: session.id }) : null;
   store.replaceAll(parts.items);
 
-  const loaders = [vehicles, orders, complaints, requisition, movements, users].filter(Boolean);
+  const loaders = [vehicles, orders, complaints, requisition, customers, movements, users].filter(Boolean);
   await Promise.all(loaders.map((view) => view.reload()));
+  customers.repaint(); // el número de pedidos de cada cliente depende de que Pedidos ya esté cargado
 
   const refreshOnShow = (hash, view) => window.addEventListener('hashchange', () => {
     if (location.hash === hash) view.reload();
   });
   refreshOnShow(COMPLAINTS_HASH, complaints);
   refreshOnShow(REQUISITION_HASH, requisition);
+  refreshOnShow(CUSTOMERS_HASH, customers);
 
-  startLiveUpdates({ store, movements, vehicles, orders, requisition, toast });
+  startLiveUpdates({ store, movements, vehicles, orders, customers, requisition, toast });
 }
 
-function startLiveUpdates({ store, movements, vehicles, orders, requisition, toast }) {
+function startLiveUpdates({ store, movements, vehicles, orders, customers, requisition, toast }) {
   const paintStatus = createLiveStatusIndicator(document);
   let movementsTimer;
   const scheduleMovementsReload = () => {
@@ -103,12 +109,18 @@ function startLiveUpdates({ store, movements, vehicles, orders, requisition, toa
     }
   };
 
+  // El número de pedidos de cada cliente se recalcula cuando cambian los pedidos.
+  const reloadOrders = async () => {
+    await orders.reload();
+    customers.repaint();
+  };
+
   const HANDLERS = {
     'stock.changed': (data) => { store.applyStockEvent(data); scheduleMovementsReload(); reloadRequisitionIfVisible(); },
     'price.changed': (data) => store.applyPriceEvent(data),
     'catalog.changed': reloadCatalog,
     'usedVehicle.changed': () => vehicles.reload(),
-    'order.changed': () => orders.reload(),
+    'order.changed': reloadOrders,
   };
 
   // Tras una caída, los eventos perdidos se recuperan recargando los datos al volver la conexión.
@@ -126,7 +138,8 @@ function startLiveUpdates({ store, movements, vehicles, orders, requisition, toa
     needsResync = false;
     reloadCatalog();
     vehicles.reload();
-    orders.reload();
+    reloadOrders();
+    customers.reload();
     scheduleMovementsReload();
   });
   subscribeLive(({ type, data }) => HANDLERS[type]?.(data));

@@ -48,20 +48,23 @@ const CENTS = 100;
 
 /**
  * Valida el pedido que llega de la tienda: { customer?, phone, delivery, address?, notes?, lines }.
- * Devuelve un objeto nuevo y normalizado.
+ * Con `account` (Etapa 6: compra con sesión de cliente) el nombre y el teléfono salen de la cuenta y se ignoran
+ * los del cuerpo; el resultado lleva además `customerId`. Devuelve un objeto nuevo y normalizado.
  * @throws {ValidationError}
  */
-export function validateOrderInput(input) {
+export function validateOrderInput(input, { account = null } = {}) {
   const errors = [];
   const lines = validateLines(input?.lines, errors);
-  const customer = optionalText(input?.customer, 'customer', MAX_CUSTOMER_LENGTH, errors) || DEFAULT_CUSTOMER;
-  const phone = validatePhone(input?.phone, errors);
+  const customer = account
+    ? account.name
+    : optionalText(input?.customer, 'customer', MAX_CUSTOMER_LENGTH, errors) || DEFAULT_CUSTOMER;
+  const phone = account ? account.phone : validatePhone(input?.phone, errors);
   const delivery = validateDelivery(input?.delivery, errors);
   const address = validateAddress(input?.address, delivery, errors);
   const notes = optionalText(input?.notes, 'notes', MAX_NOTES_LENGTH, errors);
 
   if (errors.length) throw new ValidationError('El pedido tiene datos inválidos', errors);
-  return { customer, phone, delivery, address, notes, lines };
+  return { customer, phone, delivery, address, notes, lines, ...(account ? { customerId: account.id } : {}) };
 }
 
 function validateLines(rawLines, errors) {
@@ -91,7 +94,8 @@ function validateLines(rawLines, errors) {
   return lines.map((line, i) => ({ sku: skus[i], quantity: line.quantity }));
 }
 
-function validatePhone(value, errors) {
+/** Valida y normaliza un teléfono (pedidos y cuentas de cliente); añade a `errors` si no es válido. */
+export function validatePhone(value, errors) {
   if (typeof value !== 'string' || !value.trim()) {
     errors.push('phone es obligatorio (texto)');
     return '';
@@ -164,8 +168,27 @@ export function normalizeOrder(order) {
   };
 }
 
-/** Lo único que recibe quien compra desde la tienda. */
+/** Lo único que recibe quien compra desde la tienda al confirmar. */
 export const toOrderReceipt = ({ id, status, total }) => ({ id, status, total });
+
+/**
+ * Vista de un pedido para su dueño (cliente): sin historial interno, actores ni referencias de pago.
+ * Solo indica si está pagado.
+ */
+export function toCustomerOrderView(order) {
+  const full = normalizeOrder(order);
+  return {
+    id: full.id,
+    date: full.date,
+    lines: full.lines.map(({ sku, name, quantity, unitPrice }) => ({ sku, name, quantity, unitPrice })),
+    total: full.total,
+    status: full.status,
+    delivery: full.delivery,
+    address: full.address,
+    notes: full.notes,
+    paid: Boolean(full.payment),
+  };
+}
 
 /**
  * ¿Puede pasar de su estado actual a `next`?

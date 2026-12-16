@@ -4,6 +4,7 @@ import { createEventStreamHandler } from './sse.js';
 import {
   authController, catalogController, inventoryController, stockController, orderController,
   requisitionController, complaintController, usedVehicleController, userController,
+  customerAccountController, customerStaffController,
 } from './controllers.js';
 import { createAccessGuards } from './middleware/access.js';
 
@@ -15,7 +16,9 @@ import { createAccessGuards } from './middleware/access.js';
 export function createApiRouter(services, { heartbeatMs } = {}) {
   const api = Router();
   const guard = createAccessGuards();
-  const auth = authController(services.auth);
+  const auth = authController(services.auth, services.customers);
+  const account = customerAccountController(services.auth, services.customers, services.orders);
+  const customerStaff = customerStaffController(services.customers);
   const catalog = catalogController(services.catalog);
   const inventory = inventoryController(services.inventory);
   const stock = stockController(services.stock);
@@ -26,6 +29,12 @@ export function createApiRouter(services, { heartbeatMs } = {}) {
   const users = userController(services.users);
 
   api.get('/health', guard.public, (req, res) => res.json({ ok: true }));
+
+  // Etapa 6: un solo inicio de sesión para clientes y administración (los endpoints /admin/* siguen funcionando).
+  api.post('/auth/login', guard.public, h(auth.signIn));
+  api.post('/auth/register', guard.public, h(auth.register));
+  api.post('/auth/logout', guard.public, h(auth.signOut));
+  api.get('/auth/me', guard.public, auth.session);
 
   api.post('/admin/login', guard.public, h(auth.login));
   api.post('/admin/logout', guard.public, h(auth.logout));
@@ -52,7 +61,7 @@ export function createApiRouter(services, { heartbeatMs } = {}) {
 
   api.get('/orders', guard.staff, h(orders.list));
   api.get('/orders/:id', guard.staff, h(orders.get));
-  api.post('/orders', guard.public, h(orders.create));
+  api.post('/orders', guard.customer, h(orders.create));
   api.post('/orders/:id/payment', guard.staff, h(orders.pay));
   api.patch('/orders/:id/status', guard.staff, h(orders.changeStatus));
 
@@ -77,6 +86,15 @@ export function createApiRouter(services, { heartbeatMs } = {}) {
   api.get('/users', guard.owner, h(users.list));
   api.post('/users', guard.owner, h(users.create));
   api.patch('/users/:id', guard.owner, h(users.update));
+
+  // Etapa 6: cuentas de cliente. «Mis pedidos» y el perfil son solo de la sesión de cliente; el personal ve la lista.
+  api.get('/my/orders', guard.customer, account.orders);
+  api.get('/my/orders/:id', guard.customer, account.order);
+  api.get('/my/profile', guard.customer, account.profile);
+  api.patch('/my/profile', guard.customer, h(account.updateProfile));
+  api.post('/my/password', guard.customer, h(account.changePassword));
+  api.get('/customers', guard.staff, customerStaff.list);
+  api.patch('/customers/:id', guard.owner, h(customerStaff.update));
 
   return api;
 }

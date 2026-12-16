@@ -24,7 +24,7 @@ export function cancelMessage(order) {
  * Devuelve `{ open(order), sync(order) }`; `sync` repinta si ese pedido está abierto (cambio en vivo).
  * Tras cada acción llama a `onChanged(order)`.
  */
-export function createOrderDialog(root, { toast, confirmAction, onChanged }) {
+export function createOrderDialog(root, { toast, confirmAction, onChanged, getCustomer = () => null }) {
   const dialog = requireElement(root, '[data-admin-order-dialog]');
   const title = requireElement(dialog, '[data-admin-order-title]');
   const statusPill = requireElement(dialog, '[data-admin-order-status]');
@@ -35,6 +35,7 @@ export function createOrderDialog(root, { toast, confirmAction, onChanged }) {
   const paymentBox = requireElement(dialog, '[data-admin-order-payment]');
   const errorBox = requireElement(dialog, '[data-admin-form-error]');
   const phoneCell = requireElement(dialog, '[data-admin-order-phone]');
+  const accountCell = requireElement(dialog, '[data-admin-order-account]');
   const addressItem = requireElement(dialog, '[data-admin-order-address-item]');
   const closeButtons = [...dialog.querySelectorAll('[data-action="dialog-close"]')];
   const actionButtons = [...dialog.querySelectorAll('[data-action^="order-"]')];
@@ -53,6 +54,14 @@ export function createOrderDialog(root, { toast, confirmAction, onChanged }) {
     phoneCell.append(link);
   };
 
+  /** «correo · CL-0001» de la cuenta que hizo el pedido; los anteriores a las cuentas no tienen. */
+  const accountText = (order) => {
+    if (!order.customerId) return 'Sin cuenta (pedido anterior a las cuentas de cliente)';
+    const customer = getCustomer(order.customerId);
+    if (!customer) return order.customerId;
+    return `${customer.email} · ${customer.id}${customer.active ? '' : ' (cuenta desactivada)'}`;
+  };
+
   const paint = (order) => {
     current = order;
     title.textContent = `Pedido ${order.id}`;
@@ -67,6 +76,7 @@ export function createOrderDialog(root, { toast, confirmAction, onChanged }) {
       total: formatMoney(order.total),
     });
     showPhone(order.phone);
+    accountCell.textContent = accountText(order);
     addressItem.hidden = !order.address;
 
     lineBody.replaceChildren(...order.lines.map((line) => {

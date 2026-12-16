@@ -1,7 +1,7 @@
 import { ApiError } from '../api.js';
 
 /** Cliente de la API para el panel. La sesión viaja en la cookie HttpOnly del navegador. */
-export const LOGIN_PAGE = '/admin/login.html';
+export const LOGIN_PAGE = '/login.html';
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_NO_CONTENT = 204;
 
@@ -42,8 +42,8 @@ async function readJson(response, path) {
 }
 
 export const adminApi = {
-  login: (email, password) => request('/admin/login', { method: 'POST', body: { email, password }, redirectOnUnauthorized: false }),
-  logout: () => request('/admin/logout', { method: 'POST', redirectOnUnauthorized: false }),
+  // Etapa 6: el cierre de sesión es el común a todos (borra las dos cookies). El inicio de sesión vive en /login.html.
+  logout: () => request('/auth/logout', { method: 'POST', redirectOnUnauthorized: false }),
   me: () => request('/admin/me'),
 
   categories: () => request('/categories'),
@@ -71,6 +71,9 @@ export const adminApi = {
   requisitionRequests: () => request('/requisition/requests'),
   createRequisitionRequest: (input) => request('/requisition/requests', { method: 'POST', body: input }),
   changeRequestStatus: (id, status) => request(`/requisition/requests/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status } }),
+
+  customers: () => request('/customers'),
+  updateCustomer: (id, changes) => request(`/customers/${encodeURIComponent(id)}`, { method: 'PATCH', body: changes }),
 
   users: () => request('/users'),
   createUser: (user) => request('/users', { method: 'POST', body: user }),

@@ -3,6 +3,7 @@ import { SESSION_TTL_SECONDS } from '../../services/sessionToken.js';
 import { LOGIN_REQUIRED_MESSAGE } from '../../services/authService.js';
 
 export const SESSION_COOKIE_NAME = 'autocore_admin';
+export const CUSTOMER_COOKIE_NAME = 'autocore_customer';
 
 const COOKIE_PAIR_SEPARATOR = ';';
 const COOKIE_VALUE_SEPARATOR = '=';
@@ -20,12 +21,22 @@ export function parseCookies(header = '') {
   return cookies;
 }
 
+/** Cookie de la sesión de administrador. */
 export function buildSessionCookie(token, { secure }) {
-  return cookie(token, [`Max-Age=${SESSION_TTL_SECONDS}`], secure);
+  return cookie(SESSION_COOKIE_NAME, token, [`Max-Age=${SESSION_TTL_SECONDS}`], secure);
 }
 
 export function buildClearedSessionCookie({ secure }) {
-  return cookie('', ['Max-Age=0', `Expires=${EXPIRED_COOKIE_DATE}`], secure);
+  return cookie(SESSION_COOKIE_NAME, '', ['Max-Age=0', `Expires=${EXPIRED_COOKIE_DATE}`], secure);
+}
+
+/** Cookie de la sesión de cliente (mismos atributos y 8 horas, con otro nombre). */
+export function buildCustomerCookie(token, { secure }) {
+  return cookie(CUSTOMER_COOKIE_NAME, token, [`Max-Age=${SESSION_TTL_SECONDS}`], secure);
+}
+
+export function buildClearedCustomerCookie({ secure }) {
+  return cookie(CUSTOMER_COOKIE_NAME, '', ['Max-Age=0', `Expires=${EXPIRED_COOKIE_DATE}`], secure);
 }
 
 /** ¿La petición llegó por HTTPS (directamente o detrás de un proxy que lo declara)? */
@@ -34,16 +45,22 @@ export function isSecureRequest(req) {
 }
 
 /**
- * Middlewares de sesión basados en AuthService.
- * - `attachAdmin` deja `res.locals.admin = { id, username, email, displayName, role, builtIn }` si la cookie es válida y el usuario sigue activo (y `res.locals.sessionToken`).
- * - `requireAdmin` corta con 401 si no hay sesión.
+ * Middlewares de sesión basados en AuthService. Las dos sesiones son independientes: cada cookie se verifica
+ * con su propia audiencia, así que una cookie de cliente nunca produce `res.locals.admin` (ni al revés).
+ * - `attachSessions` deja `res.locals.admin = { id, username, email, displayName, role, builtIn }` si la cookie de
+ *   administrador es válida y el usuario sigue activo, y `res.locals.customer = { id, name, email, phone, createdAt }`
+ *   si la de cliente es válida y la cuenta sigue activa (más `res.locals.sessionToken` y `res.locals.customerToken`).
+ * - `requireAdmin` corta con 401 si no hay sesión de administrador.
  */
 export function createSessionMiddleware(auth) {
-  const attachAdmin = (req, res, next) => {
-    const token = parseCookies(req.headers.cookie).get(SESSION_COOKIE_NAME);
-    const session = auth.sessionOf(token);
-    res.locals.admin = session?.principal ?? null;
-    res.locals.sessionToken = token;
+  const attachSessions = (req, res, next) => {
+    const cookies = parseCookies(req.headers.cookie);
+    const adminToken = cookies.get(SESSION_COOKIE_NAME);
+    const customerToken = cookies.get(CUSTOMER_COOKIE_NAME);
+    res.locals.admin = auth.sessionOf(adminToken)?.principal ?? null;
+    res.locals.customer = auth.customerSessionOf(customerToken)?.customer ?? null;
+    res.locals.sessionToken = adminToken;
+    res.locals.customerToken = customerToken;
     next();
   };
 
@@ -52,12 +69,12 @@ export function createSessionMiddleware(auth) {
     next();
   };
 
-  return { attachAdmin, requireAdmin };
+  return { attachSessions, requireAdmin };
 }
 
-function cookie(value, lifetimeAttributes, secure) {
+function cookie(name, value, lifetimeAttributes, secure) {
   const attributes = [
-    `${SESSION_COOKIE_NAME}=${encodeURIComponent(value)}`,
+    `${name}=${encodeURIComponent(value)}`,
     'Path=/', 'HttpOnly', 'SameSite=Strict', ...lifetimeAttributes,
   ];
   if (secure) attributes.push('Secure');

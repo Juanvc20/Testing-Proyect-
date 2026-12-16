@@ -2,8 +2,9 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { ValidationError, UnauthorizedError, ServiceUnavailableError, ForbiddenError } from '../domain/errors.js';
 import { ROLES } from '../domain/roles.js';
 import { normalizeUsername, passwordErrors } from '../domain/user.js';
+import { normalizeEmail as normalizeCustomerEmail, toCustomerProfile } from '../domain/customer.js';
 import { hashPassword, verifyPassword, isPasswordHash } from './passwordHasher.js';
-import { signSession, readSession } from './sessionToken.js';
+import { signSession, readSession, AUDIENCES } from './sessionToken.js';
 import { LoginRateLimiter } from './loginRateLimiter.js';
 import { RevocationStore } from './revocationStore.js';
 
@@ -22,6 +23,7 @@ const DECOY_HASH = await hashPassword(randomBytes(DECOY_PASSWORD_BYTES).toString
 export const INVALID_CREDENTIALS_MESSAGE = 'Credenciales incorrectas';
 export const LOGIN_REQUIRED_MESSAGE = 'Inicia sesión para continuar';
 export const BUILT_IN_PASSWORD_MESSAGE = 'El Dueño integrado cambia su contraseña con npm run admin:setup en el servidor';
+export const AUTH_KINDS = Object.freeze({ ADMIN: 'admin', CUSTOMER: 'customer' });
 export const NOT_CONFIGURED_MESSAGE = 'Administrador no configurado: ejecuta npm run admin:setup';
 
 /**
@@ -39,13 +41,15 @@ export class AuthService {
    * @param {string} [options.passwordHash]  Hash producido por passwordHasher.
    * @param {string} [options.sessionSecret] Si falta, se genera uno aleatorio para este proceso.
    * @param {object} [options.users] Repositorio de usuarios guardados (sin él, solo existe el Dueño integrado).
+   * @param {object} [options.customers] Repositorio de cuentas de cliente (Etapa 6; sin él no hay sesiones de cliente).
    * @param {string} [options.revokedFile]   Archivo JSON donde persisten las sesiones cerradas (jti + caducidad). Sin él, solo en memoria.
    */
   constructor({
     adminEmail, passwordHash, sessionSecret,
-    limiter, clock = () => new Date(), revokedFile = null, users = null,
+    limiter, clock = () => new Date(), revokedFile = null, users = null, customers = null,
   } = {}) {
     this.users = users;
+    this.customers = customers;
     this.adminEmail = normalizeEmail(adminEmail);
     this.passwordHash = passwordHash;
     // `||` a propósito: un SESSION_SECRET vacío (línea en blanco del .env) cuenta como ausente.
@@ -82,6 +86,84 @@ export class AuthService {
     const user = principal.builtIn ? null : this.users.findById(principal.id);
     if (user) await this.#recordLogin(user);
     return { email: principal.username, token: this.#issue(principal, user), principal };
+  }
+
+  /**
+   * Inicio de sesión único (Etapa 6). Orden: Dueño del .env → usuario del panel (username) → cliente (correo).
+   * Devuelve `{ kind: 'admin', token, principal }` o `{ kind: 'customer', token, customer }`. Mismo mensaje, mismo coste
+   * (hash señuelo si no existe) y mismo límite por IP en cualquier fallo.
+   * @param {{ identifier: unknown, password: unknown }} credentials
+   */
+  async signIn(credentials, clientId) {
+    const { identifier, password } = validateIdentifier(credentials);
+    this.limiter.assertAllowed(clientId);
+
+    const identity = this.#resolveAnyIdentity(identifier);
+    const passwordMatches = await verifyPassword(password, this.#hashOfIdentity(identity));
+    if (!(identity && passwordMatches)) {
+      this.limiter.recordFailure(clientId);
+      throw new UnauthorizedError(INVALID_CREDENTIALS_MESSAGE);
+    }
+
+    this.limiter.recordSuccess(clientId);
+    if (identity.kind === AUTH_KINDS.CUSTOMER) {
+      await this.#recordCustomerLogin(identity.customer);
+      return { kind: AUTH_KINDS.CUSTOMER, token: this.#issueCustomer(identity.customer), customer: toCustomerProfile(identity.customer) };
+    }
+    const { principal } = identity;
+    const user = principal.builtIn ? null : this.users.findById(principal.id);
+    if (user) await this.#recordLogin(user);
+    return { kind: AUTH_KINDS.ADMIN, token: this.#issue(principal, user), principal };
+  }
+
+  /** Sesión abierta justo después de crear la cuenta (registro). */
+  startCustomerSession(customer) {
+    return this.#issueCustomer(customer);
+  }
+
+  /**
+   * Sesión de cliente vigente: `{ jti, expiresAt, customer }` o `null`. Solo acepta tokens de audiencia `customer`.
+   * Cada llamada revalida contra la base: la cuenta debe existir, estar activa y conservar su sessionVersion y su correo.
+   */
+  customerSessionOf(token) {
+    if (!this.customers) return null;
+    const session = readSession(this.sessionSecret, token, this.clock().getTime(), AUDIENCES.CUSTOMER);
+    if (!session || session.uid === undefined || this.#revoked.has(session.jti)) return null;
+    const customer = this.customers.findById(session.uid);
+    const stillValid = customer && customer.active && customer.sessionVersion === session.sv && customer.email === session.email;
+    return stillValid ? { jti: session.jti, expiresAt: session.expiresAt, customer: toCustomerProfile(customer) } : null;
+  }
+
+  /** Cambia la contraseña de un cliente y devuelve el token nuevo (la sesión actual sigue viva, las demás se cierran). */
+  async changeCustomerPassword(customerId, input, clientId) {
+    const { currentPassword, newPassword } = validatePasswordChange(input);
+    const key = `password:${customerId}`;
+    this.limiter.assertAllowed(key);
+
+    const stored = this.customers.getById(customerId);
+    if (!(await verifyPassword(currentPassword, stored.passwordHash))) {
+      this.limiter.recordFailure(key);
+      throw new ValidationError('No se pudo cambiar la contraseña', ['La contraseña actual no es correcta']);
+    }
+    this.limiter.recordSuccess(key);
+    const errors = passwordErrors(newPassword, stored.email, 'newPassword');
+    if (newPassword === currentPassword) errors.push('newPassword debe ser distinta de la actual');
+    if (errors.length) throw new ValidationError('La contraseña nueva no es válida', errors);
+
+    const passwordHash = await hashPassword(newPassword);
+    const updated = await this.customers.transaction(async () => {
+      const current = this.customers.getById(customerId);
+      return this.customers.update(customerId, {
+        passwordHash, sessionVersion: current.sessionVersion + 1, updatedAt: this.clock().toISOString(),
+      });
+    });
+    return { token: this.#issueCustomer(updated) };
+  }
+
+  /** Cierra la sesión de cliente (idempotente): el token deja de valer hasta su caducidad. */
+  async logoutCustomer(token) {
+    const session = this.customerSessionOf(token);
+    if (session) await this.#revoked.add(session.jti, session.expiresAt);
   }
 
   /** Devuelve el nombre del usuario si el token es válido, vigente, no revocado y sigue autorizado; si no, `null`. */
@@ -158,6 +240,37 @@ export class AuthService {
     }
   }
 
+  /** Quién corresponde al identificador, o `null`: administración solo si está configurada; clientes siempre. */
+  #resolveAnyIdentity(identifier) {
+    if (this.isConfigured()) {
+      const principal = this.#resolveIdentity(identifier);
+      if (principal) return { kind: AUTH_KINDS.ADMIN, principal };
+    }
+    const email = normalizeCustomerEmail(identifier);
+    const customer = this.customers?.findAll().find((candidate) => candidate.email === email && candidate.active);
+    return customer ? { kind: AUTH_KINDS.CUSTOMER, customer } : null;
+  }
+
+  #hashOfIdentity(identity) {
+    if (!identity) return DECOY_HASH;
+    if (identity.kind === AUTH_KINDS.CUSTOMER) return identity.customer.passwordHash;
+    return this.#hashFor(identity.principal);
+  }
+
+  #issueCustomer(customer) {
+    return signSession(this.sessionSecret, {
+      email: customer.email, uid: customer.id, sv: customer.sessionVersion, audience: AUDIENCES.CUSTOMER, now: this.clock().getTime(),
+    });
+  }
+
+  async #recordCustomerLogin(customer) {
+    try {
+      await this.customers.update(customer.id, { lastLoginAt: this.clock().toISOString() });
+    } catch (error) {
+      console.error(`No se pudo guardar el último acceso de ${customer.id}:`, error);
+    }
+  }
+
   #emailMatches(candidate) {
     return digestsMatch(normalizeEmail(candidate), this.adminEmail);
   }
@@ -216,6 +329,13 @@ function validatePasswordChange(input) {
   const valid = [currentPassword, newPassword].every((v) => typeof v === 'string' && v.length > 0 && v.length <= MAX_CREDENTIAL_LENGTH);
   if (!valid) throw new ValidationError('Indica la contraseña actual y la nueva');
   return { currentPassword, newPassword };
+}
+
+function validateIdentifier(input) {
+  const { identifier, password } = input ?? {};
+  const valid = [identifier, password].every((v) => typeof v === 'string' && v.length > 0 && v.length <= MAX_CREDENTIAL_LENGTH);
+  if (!valid) throw new ValidationError('Indica tu usuario o correo y la contraseña');
+  return { identifier, password };
 }
 
 function validateCredentials(input) {

@@ -88,7 +88,7 @@ const HTTP_UNAUTHORIZED = 401;
 export const isUnauthorized = (err) => err?.status === HTTP_UNAUTHORIZED;
 
 /** Aviso para las secciones de operación cuando no hay sesión de administrador (clases ya existentes). */
-export const authRequiredNotice = () => html`<p class="notice">Inicia sesión como administrador para ver esta sección. <a href="/admin/login.html">Ir a iniciar sesión</a></p>`;
+export const authRequiredNotice = () => html`<p class="notice">Inicia sesión como administrador para ver esta sección. <a href="/login.html">Ir a iniciar sesión</a></p>`;
 
 /** Sustituye toda una vista de operación por su título y el aviso de sesión (mismo marcado que sus cabeceras). */
 export const authRequiredView = (title) => html`

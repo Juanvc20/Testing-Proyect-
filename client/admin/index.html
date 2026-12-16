@@ -105,6 +105,15 @@
               <span class="sidebar__label">Requisa</span>
             </a>
           </li>
+          <li>
+            <a class="nav__link" href="#clientes" data-admin-nav="clientes" title="Clientes">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="9" cy="8" r="3.2"/>
+                <path d="M3 19c0-3 2.7-5 6-5s6 2 6 5M16 5.2a3.2 3.2 0 0 1 0 5.6M17.5 14.3c2.2.6 3.5 2.2 3.5 4.7"/>
+              </svg>
+              <span class="sidebar__label">Clientes</span>
+            </a>
+          </li>
         </ul>
       </section>
 
@@ -707,6 +716,73 @@
           </section>
         </section>
 
+        <!-- ===== Clientes (Dueño: todo; Vendedor: solo lectura) ===== -->
+        <section class="view" id="clientes" data-admin-view="clientes" aria-labelledby="clientes-title">
+          <header class="view__header">
+            <div class="view__heading">
+              <h2 class="view__title" id="clientes-title">Clientes</h2>
+              <p class="view__text">Cuentas de la tienda. Para comprar hace falta una cuenta. No hay verificación por correo ni recuperación automática: si alguien olvida su contraseña, el Dueño la restablece aquí.</p>
+              <p class="view__text view__text--note" data-admin-customers-readonly hidden>Solo lectura: tienes acceso a los datos de contacto para atender pedidos. Activar, desactivar y restablecer contraseñas es del Dueño.</p>
+            </div>
+          </header>
+
+          <div class="toolbar">
+            <div class="toolbar__grow">
+              <label class="visually-hidden" for="customers-search">Buscar clientes</label>
+              <span class="search-field">
+                <svg class="icon icon--small search-field__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <circle cx="11" cy="11" r="7"/>
+                  <path d="m20 20-3.5-3.5"/>
+                </svg>
+                <input class="control search-field__control" type="search" id="customers-search" name="q" placeholder="Buscar por nombre, correo o teléfono" data-admin-customers-search autocomplete="off">
+              </span>
+            </div>
+          </div>
+
+          <div class="table-scroll" role="region" aria-label="Tabla de clientes" tabindex="0">
+            <table class="data-table data-table--cards">
+              <thead class="data-table__head--cards">
+                <tr>
+                  <th class="data-table__head-cell" scope="col">Nombre</th>
+                  <th class="data-table__head-cell" scope="col">Correo</th>
+                  <th class="data-table__head-cell" scope="col">Teléfono</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col">Pedidos</th>
+                  <th class="data-table__head-cell" scope="col">Estado</th>
+                  <th class="data-table__head-cell" scope="col">Último acceso</th>
+                  <th class="data-table__head-cell" scope="col" data-admin-role="dueno" hidden>Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="data-table__body--cards" data-admin-customers-body></tbody>
+              <template data-admin-customer-row>
+                <tr class="data-table__row data-table__row--card">
+                  <td class="data-table__cell data-table__cell--card data-table__cell--wrap" data-label="Nombre" data-field="name"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--wrap" data-label="Correo" data-field="email"></td>
+                  <td class="data-table__cell data-table__cell--card" data-label="Teléfono" data-field="phone"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--num" data-label="Pedidos" data-field="orders"></td>
+                  <td class="data-table__cell data-table__cell--card" data-label="Estado"><span class="status-pill" data-field="status"></span></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--muted" data-label="Último acceso" data-field="lastLoginAt"></td>
+                  <td class="data-table__cell data-table__cell--card data-table__cell--actions" data-admin-customer-actions>
+                    <span class="data-table__actions">
+                      <button class="btn btn--ghost btn--small" type="button" data-action="customer-orders">Ver pedidos</button>
+                      <button class="btn btn--ghost btn--small" type="button" data-action="customer-toggle"></button>
+                      <button class="btn btn--ghost btn--small" type="button" data-action="customer-reset">Restablecer contraseña</button>
+                    </span>
+                  </td>
+                </tr>
+              </template>
+            </table>
+          </div>
+
+          <section class="empty-state" data-admin-empty="clientes" hidden>
+            <svg class="icon empty-state__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle cx="9" cy="8" r="3.2"/>
+              <path d="M3 19c0-3 2.7-5 6-5s6 2 6 5M16 5.2a3.2 3.2 0 0 1 0 5.6M17.5 14.3c2.2.6 3.5 2.2 3.5 4.7"/>
+            </svg>
+            <p class="empty-state__title">Sin clientes</p>
+            <p>No hay clientes que mostrar con la búsqueda actual. Las cuentas se crean solas cuando alguien se registra en la tienda.</p>
+          </section>
+        </section>
+
         <!-- ===== Usuarios (solo Dueño) ===== -->
         <section class="view" id="usuarios" data-admin-view="usuarios" data-admin-role="dueno" hidden aria-labelledby="usuarios-title">
           <header class="view__header">
@@ -983,6 +1059,7 @@
           <h3 class="detail__title" id="order-customer-title">Cliente y entrega</h3>
           <dl class="detail-list">
             <div class="detail-list__item"><dt class="detail-list__term">Cliente</dt><dd class="detail-list__value" data-field="customer"></dd></div>
+            <div class="detail-list__item"><dt class="detail-list__term">Cuenta</dt><dd class="detail-list__value" data-admin-order-account></dd></div>
             <div class="detail-list__item"><dt class="detail-list__term">Teléfono</dt><dd class="detail-list__value" data-admin-order-phone></dd></div>
             <div class="detail-list__item"><dt class="detail-list__term">Entrega</dt><dd class="detail-list__value" data-field="delivery"></dd></div>
             <div class="detail-list__item" data-admin-order-address-item><dt class="detail-list__term">Dirección</dt><dd class="detail-list__value" data-field="address"></dd></div>
@@ -1277,6 +1354,84 @@
               <input class="control" type="password" id="user-reset-password" name="password" required minlength="10" maxlength="256" autocomplete="new-password">
             </div>
         <p class="form__hint">Al guardarla se cierran las sesiones abiertas de ese usuario.</p>
+        <p class="form-error" role="alert" data-admin-form-error hidden></p>
+      </div>
+      <footer class="dialog__footer">
+        <button class="btn" type="button" data-action="dialog-close">Cancelar</button>
+        <button class="btn btn--primary" type="submit">
+          <span class="btn__spinner" aria-hidden="true"></span>
+          <span>Restablecer</span>
+        </button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- ===== Diálogo: pedidos de un cliente (Dueño) ===== -->
+  <dialog class="dialog dialog--wide" data-admin-customer-dialog aria-labelledby="customer-dialog-title">
+    <section class="dialog__panel">
+      <header class="dialog__header">
+        <h2 class="dialog__title dialog__title--focus-target" id="customer-dialog-title" data-admin-customer-title tabindex="-1"></h2>
+        <p class="dialog__subtitle"><span class="status-pill" data-admin-customer-status></span></p>
+      </header>
+
+      <div class="dialog__body">
+        <section class="detail" aria-labelledby="customer-contact-title">
+          <h3 class="detail__title" id="customer-contact-title">Cuenta</h3>
+          <dl class="detail-list">
+            <div class="detail-list__item"><dt class="detail-list__term">Número de cuenta</dt><dd class="detail-list__value" data-field="id"></dd></div>
+            <div class="detail-list__item"><dt class="detail-list__term">Correo</dt><dd class="detail-list__value" data-field="email"></dd></div>
+            <div class="detail-list__item"><dt class="detail-list__term">Teléfono</dt><dd class="detail-list__value" data-admin-customer-phone></dd></div>
+            <div class="detail-list__item"><dt class="detail-list__term">Alta</dt><dd class="detail-list__value" data-field="createdAt"></dd></div>
+            <div class="detail-list__item"><dt class="detail-list__term">Último acceso</dt><dd class="detail-list__value" data-field="lastLoginAt"></dd></div>
+          </dl>
+        </section>
+
+        <section class="detail" aria-labelledby="customer-orders-title">
+          <h3 class="detail__title" id="customer-orders-title">Pedidos</h3>
+          <div class="table-scroll" role="region" aria-label="Pedidos del cliente" tabindex="0">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="data-table__head-cell" scope="col">Pedido</th>
+                  <th class="data-table__head-cell" scope="col">Fecha</th>
+                  <th class="data-table__head-cell data-table__head-cell--num" scope="col">Total</th>
+                  <th class="data-table__head-cell" scope="col">Estado</th>
+                </tr>
+              </thead>
+              <tbody data-admin-customer-orders></tbody>
+              <template data-admin-customer-order>
+                <tr class="data-table__row">
+                  <td class="data-table__cell data-table__cell--mono" data-field="id"></td>
+                  <td class="data-table__cell data-table__cell--muted" data-field="date"></td>
+                  <td class="data-table__cell data-table__cell--num" data-field="total"></td>
+                  <td class="data-table__cell"><span class="status-pill" data-field="status"></span></td>
+                </tr>
+              </template>
+            </table>
+          </div>
+          <p class="form__hint" data-admin-customer-no-orders hidden>Este cliente todavía no ha hecho pedidos.</p>
+        </section>
+      </div>
+
+      <footer class="dialog__footer">
+        <button class="btn" type="button" data-action="dialog-close">Cerrar</button>
+      </footer>
+    </section>
+  </dialog>
+
+  <!-- ===== Diálogo: restablecer la contraseña de un cliente (Dueño) ===== -->
+  <dialog class="dialog dialog--narrow" data-admin-customer-reset-dialog aria-labelledby="customer-reset-dialog-title">
+    <form class="form dialog__panel" method="dialog" data-admin-customer-reset-form>
+      <header class="dialog__header">
+        <h2 class="dialog__title" id="customer-reset-dialog-title">Restablecer contraseña</h2>
+        <p class="dialog__subtitle" data-admin-customer-reset-summary></p>
+      </header>
+      <div class="dialog__body form__body">
+        <div class="form-field">
+          <label class="form-field__label" for="customer-reset-password">Contraseña nueva (mínimo 10 caracteres)</label>
+          <input class="control" type="password" id="customer-reset-password" name="password" required minlength="10" maxlength="256" autocomplete="new-password">
+        </div>
+        <p class="form__hint">Al guardarla se cierran las sesiones abiertas de ese cliente. Comunícasela por un canal seguro.</p>
         <p class="form-error" role="alert" data-admin-form-error hidden></p>
       </div>
       <footer class="dialog__footer">

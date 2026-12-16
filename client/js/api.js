@@ -52,6 +52,17 @@ export const api = {
   createRequest: (r) => request('/requisition/requests', { method: 'POST', body: r }),
   setRequestStatus: (id, status) => request(`/requisition/requests/${id}`, { method: 'PATCH', body: { status } }),
 
+  // Etapa 6: cuentas de cliente y un solo inicio de sesión para todos.
+  login: (identifier, password) => request('/auth/login', { method: 'POST', body: { identifier, password } }),
+  register: (account) => request('/auth/register', { method: 'POST', body: account }),
+  logout: () => request('/auth/logout', { method: 'POST' }),
+  session: () => request('/auth/me'),
+  myProfile: () => request('/my/profile'),
+  updateProfile: (changes) => request('/my/profile', { method: 'PATCH', body: changes }),
+  changePassword: (currentPassword, newPassword) => request('/my/password', { method: 'POST', body: { currentPassword, newPassword } }),
+  myOrders: () => request('/my/orders'),
+  myOrder: (id) => request(`/my/orders/${encodeURIComponent(id)}`),
+
   complaints: () => request('/complaints'),
   createComplaint: (c) => request('/complaints', { method: 'POST', body: c }),
   setComplaintStatus: (id, status) => request(`/complaints/${id}`, { method: 'PATCH', body: { status } }),

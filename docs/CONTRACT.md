@@ -282,3 +282,12 @@ Ver README «Campos redactados para el vendedor». La lista es la del contrato; 
 ### 12.3 Panel
 - Nuevas vistas `quejas`, `requisa` (Dueño y vendedor) y `usuarios` (solo Dueño), con los ganchos `data-admin-complaints-*`, `data-admin-requisition-*`, `data-admin-requests-*`, `data-admin-users-*`. Elementos por rol: `data-admin-role="dueno"` (varios roles separados por espacios), ocultos por defecto con `hidden` y mostrados por JS según `/api/admin/me`. Una vista no permitida por URL muestra `[data-admin-forbidden]`.
 - Diálogos nuevos: `data-admin-complaint-dialog`, `data-admin-request-dialog`, `data-admin-user-dialog`, `data-admin-user-reset-dialog`, `data-admin-password-dialog`. Botón `data-action="password-change"` en la cabecera (solo cuentas guardadas).
+
+## 13. Etapa 6: cuentas de cliente y acceso único
+
+- Colección `customers` (`CL-0001`): `name`, `email` (minúsculas, único, distinto del Dueño y de cualquier usuario del panel), `phone`, `passwordHash` (scrypt, mínimo 10 caracteres), `sessionVersion`, `active`, `createdAt`, `updatedAt`, `lastLoginAt`. `passwordHash` y `sessionVersion` nunca salen por la API. Bases antiguas arrancan con la colección vacía.
+- `POST /api/auth/login {identifier,password}` → `{kind:'admin'|'customer', redirect, profile}`; fija `autocore_admin` o `autocore_customer` y borra la otra. `POST /api/auth/register` (público; 400 con errores claros, 409 neutro, 5/hora/IP con 429 y `Retry-After`). `POST /api/auth/logout` limpia ambas. `GET /api/auth/me`. Las rutas `/api/admin/login|logout|me` siguen vigentes.
+- Tokens con `aud` (`admin`|`customer`); el de cliente se firma con una clave derivada. Política de acceso `guard.customer`: 401 sin sesión de cliente, 403 si solo hay sesión de personal. Las rutas de personal responden 401 a un cliente.
+- `POST /api/orders` requiere cliente y guarda `customerId`. `GET /api/my/orders`, `GET /api/my/orders/:id` (404 si es de otro; vista sin historial, actores ni referencias de pago), `GET|PATCH /api/my/profile {name?,phone?}`, `POST /api/my/password` (sube `sessionVersion`, mantiene la sesión actual con cookie nueva; 5 fallos → 429).
+- Personal: `GET /api/customers` (Dueño y Vendedor), `PATCH /api/customers/:id {active?,password?}` (solo Dueño; sube `sessionVersion`).
+- Interfaz: `/login.html` (`?next=` con lista blanca), vista `#cuenta` en la tienda, vista `#clientes` en el panel.

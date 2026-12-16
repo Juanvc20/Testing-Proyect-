@@ -1,11 +1,13 @@
 import { api } from './api.js';
 import { addToCart, getCart, onCartChange } from './cart.js';
 import { toast, applyLiveStock, applyLivePrice } from './components/ui.js';
+import { loadSession, onSessionChange } from './session.js';
 import { subscribeLive, onLiveStatus, LIVE_STATUS } from './live.js';
 import * as store from './views/store.js';
 import * as catalog from './views/catalog.js';
 import * as used from './views/used.js';
 import * as cart from './views/cart.js';
+import * as account from './views/account.js';
 import * as inventory from './views/inventory.js';
 import * as requisition from './views/requisition.js';
 import * as complaints from './views/complaints.js';
@@ -16,6 +18,7 @@ const ROUTES = {
   catalogo: { view: catalog, title: 'Catálogo' },
   usados: { view: used, title: 'Vehículos usados' },
   carrito: { view: cart, title: 'Carrito' },
+  cuenta: { view: account, title: 'Mi cuenta' },
   inventario: { view: inventory, title: 'Inventario' },
   requisa: { view: requisition, title: 'Requisa diaria' },
   quejas: { view: complaints, title: 'Quejas' },
@@ -120,6 +123,24 @@ subscribeLive(({ type, data }) => {
   else if (type === 'price.changed') applyLivePrice(data);
   else if (type === 'catalog.changed' || type === 'usedVehicle.changed') scheduleViewRefresh();
 });
+
+// Cabecera: «Iniciar sesión» sin sesión, «Mi cuenta» (con el nombre) para un cliente y «Panel» para administración.
+const accountLink = document.querySelector('[data-account-link]');
+const ACCOUNT_HEADER = Object.freeze({
+  guest: { text: 'Iniciar sesión', href: '/login.html', route: null },
+  customer: (profile) => ({ text: `Mi cuenta · ${profile.name}`, href: '#cuenta', route: 'cuenta' }),
+  admin: () => ({ text: 'Panel', href: '/admin/', route: null }),
+});
+function paintAccountLink(session) {
+  const view = session ? ACCOUNT_HEADER[session.kind](session.profile) : ACCOUNT_HEADER.guest;
+  accountLink.textContent = view.text;
+  accountLink.setAttribute('href', view.href);
+  if (view.route) accountLink.dataset.route = view.route; else delete accountLink.dataset.route;
+  if (!view.route) accountLink.removeAttribute('aria-current');
+  else if (parseHash().name === view.route) accountLink.setAttribute('aria-current', 'page');
+}
+onSessionChange(paintAccountLink);
+loadSession().catch((err) => console.error('No se pudo cargar la sesión:', err));
 
 window.addEventListener('hashchange', render);
 render();

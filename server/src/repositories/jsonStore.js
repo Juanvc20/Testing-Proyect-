@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-const EMPTY_DB = () => ({ meta: { counters: {} }, parts: [], orders: [], complaints: [], requests: [], movements: [], usedVehicles: [], users: [] });
+const EMPTY_DB = () => ({ meta: { counters: {} }, parts: [], orders: [], complaints: [], requests: [], movements: [], usedVehicles: [], users: [], customers: [] });
 
 /**
  * Almacén de documentos respaldado por un archivo JSON.

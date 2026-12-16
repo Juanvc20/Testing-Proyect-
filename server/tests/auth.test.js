@@ -47,7 +47,7 @@ describe('Sesión firmada', () => {
     const session = readSession(secret, token, NOW + 1000);
     assert.match(session.jti, /^[0-9a-f]{16}$/);
     assert.deepEqual(session, {
-      email: 'a@b.test', expiresAt: NOW + SESSION_TTL_SECONDS * 1000, jti: session.jti,
+      email: 'a@b.test', expiresAt: NOW + SESSION_TTL_SECONDS * 1000, jti: session.jti, audience: 'admin',
     });
   });
 

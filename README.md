@@ -29,7 +29,7 @@ Requiere Node.js 20 o superior (se probó con Node.js 26).
 |---|---|---|
 | `/#tienda`, `/#catalogo`, `/#carrito` | Cliente | Buscador por vehículo, catálogo, carrito y compra. Stock y precio se actualizan en vivo |
 | `/#usados` | Cliente | **Vehículos usados de segunda mano**: tarjetas con marca, modelo, año, millaje, precio, descripción y estado (disponible / reservado), con filtros por marca, año y precio. La página principal trae un bloque destacado que lleva aquí |
-| `/admin/login.html` | Dueño y vendedores | Inicio de sesión (usuario o correo y contraseña) |
+| `/login.html` | Todos | Acceso único (clientes y personal) y creación de cuenta. `/admin/login.html` redirige aquí |
 | `/admin/` | Administrador | Panel lateral con **Inventario** (alta, edición, baja, entradas y salidas de stock), **Movimientos** (historial) y **Precios** (edición de precios con margen), **Vehículos** (`/admin/#vehiculos`: alta, edición, cambio de estado, búsqueda y baja de vehículos usados) y **Pedidos** (`/admin/#pedidos`: estados, registro de pago a mano y cancelación con devolución de stock) |
 | `/admin/#quejas`, `/admin/#requisa`, `/admin/#usuarios` | Dueño y vendedor (Usuarios solo Dueño) | Quejas, Requisa y Usuarios dentro del panel (Etapa 5) |
 | `/#inventario`, `/#requisa`, `/#quejas` | Personal | Vistas anteriores de la tienda. Sin sesión muestran un aviso con enlace al login; con sesión de vendedor muestran «—» donde el servidor redactó costos |
@@ -65,7 +65,7 @@ Con sesión del panel (401 sin ella; algunas rutas solo del Dueño, ver Etapa 5)
 
 Con sesión, además: `POST /api/used-vehicles` · `PUT|DELETE /api/used-vehicles/:sku` · `PATCH /api/used-vehicles/:sku/status`. Con sesión, `GET /api/used-vehicles*` devuelve también los vendidos y las fechas de alta y actualización.
 
-Sesión: `POST /api/admin/login` · `POST /api/admin/logout` · `POST /api/admin/password` · `GET /api/admin/me` (`{ username, displayName, role }`). Usuarios (solo Dueño): `GET /api/users` · `POST /api/users` · `PATCH /api/users/:id`.
+Sesión única (Etapa 6): `POST /api/auth/login` · `POST /api/auth/register` · `POST /api/auth/logout` · `GET /api/auth/me`; cliente: `GET /api/my/orders[/:id]` · `GET|PATCH /api/my/profile` · `POST /api/my/password`; personal: `GET /api/customers` · `PATCH /api/customers/:id` (Dueño). Antiguas: `POST /api/admin/login` · `POST /api/admin/logout` · `POST /api/admin/password` · `GET /api/admin/me` (`{ username, displayName, role }`). Usuarios (solo Dueño): `GET /api/users` · `POST /api/users` · `PATCH /api/users/:id`.
 
 ## Etapa 2: vehículos usados
 Sección de vehículos de segunda mano, en la misma aplicación, con la misma base y el mismo panel (el diseño existente no cambia; los estilos nuevos están en `client/css/vehicles.css` y `client/css/admin/vehicles.css`).
@@ -130,3 +130,12 @@ La autorización se aplica en el **servidor**: cada ruta de `/api` declara una p
 - El Dueño integrado no se gestiona desde el panel. No hay recuperación de contraseña por correo: la restablece el Dueño. No hay eliminación de usuarios (solo desactivar). No hay SSE de usuarios ni de quejas: esas vistas se refrescan al abrirlas.
 - Las sesiones cerradas siguen en `revoked-sessions.json`; las de usuarios desactivados no lo necesitan porque se revalidan contra la base.
 - Bases existentes: `db.json` sin `users` arranca con la colección vacía; en PostgreSQL la colección nueva se inicializa vacía.
+
+## Etapa 6: cuentas de cliente y acceso único
+
+- **Cuenta obligatoria para comprar.** `POST /api/orders` exige sesión de cliente (401 sin ella; 403 con sesión de personal). El pedido queda ligado por `customerId`; nombre y teléfono salen de la cuenta. Los pedidos anteriores sin `customerId` siguen siendo válidos.
+- **Un solo login** en `/login.html` (iniciar sesión / crear cuenta). `POST /api/auth/login` resuelve el identificador en este orden: Dueño del `.env`, usuarios del panel, clientes. Cliente va a la tienda (`/`, o a `?next=` si es una de `carrito`, `cuenta`, `catalogo`, `usados`, `tienda`); Dueño y Vendedor van a `/admin/`. `/admin/login.html` redirige con 302 a `/login.html`.
+- **Privilegios separados.** Cookies distintas (`autocore_admin`, `autocore_customer`; HttpOnly, SameSite=Strict, Secure en HTTPS, 8 h) y tokens con audiencia: un token de cliente no sirve como administrador ni al revés; cada petición revalida la cuenta (activa, versión de sesión). Los eventos SSE del panel solo van a sesiones de personal. Los tokens de administrador anteriores siguen valiendo.
+- **Límites.** 5 registros por hora y por IP (429 con `Retry-After`), 10 pedidos por hora, 30 líneas y 50 unidades por pedido, 5 fallos de contraseña actual al cambiarla, y el limitador de intentos de login existente.
+- **Recuperación de contraseña por el negocio.** No hay verificación de correo ni correos de recuperación: el Dueño restablece la contraseña en el panel (**Clientes**), lo que cierra las sesiones del cliente. El Dueño también activa o desactiva cuentas; el Vendedor solo consulta la lista.
+- **Datos personales guardados:** nombre, correo, teléfono, hash scrypt de la contraseña (nunca se devuelve), fecha de alta y último acceso, y el vínculo con sus pedidos.

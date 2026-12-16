@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import {
-  createTestAdmin, startTestServer, createClient, openEventStream, ORDER_CONTACT, seed,
+  createTestAdmin, startTestServer, createClient, openEventStream, ORDER_CONTACT, seed, registerCustomer,
 } from './testKit.js';
 import { JsonStore } from '../src/repositories/jsonStore.js';
 import { PostgresStore } from '../src/repositories/postgresStore.js';
@@ -260,6 +260,7 @@ describe('Roles por HTTP', () => {
   let storedOwner;
   let seller;
   let anonymous;
+  let customer;
   const credentials = {};
 
   const loginAs = async (username, password) => {
@@ -280,6 +281,7 @@ describe('Roles por HTTP', () => {
     admin = await createTestAdmin();
     server = await startTestServer({ admin: admin.config, heartbeatMs: 50 });
     anonymous = createClient(server.baseUrl);
+    customer = (await registerCustomer(server.baseUrl)).client;
     owner = await loginAs(admin.email, admin.password);
     credentials.seller = await createUser('vendedor', 'vendedor.uno');
     credentials.storedOwner = await createUser('dueno', 'dueno.dos');
@@ -293,6 +295,10 @@ describe('Roles por HTTP', () => {
   // [método, ruta del enrutador, URL concreta (sin efectos: recursos que no existen), cuerpo, política]
   const MATRIX = [
     ['GET', '/health', '/api/health', undefined, ACCESS.PUBLIC],
+    ['POST', '/auth/login', '/api/auth/login', {}, ACCESS.PUBLIC],
+    ['POST', '/auth/register', '/api/auth/register', {}, ACCESS.PUBLIC],
+    ['POST', '/auth/logout', '/api/auth/logout', undefined, ACCESS.PUBLIC],
+    ['GET', '/auth/me', '/api/auth/me', undefined, ACCESS.PUBLIC],
     ['POST', '/admin/login', '/api/admin/login', {}, ACCESS.PUBLIC],
     ['POST', '/admin/logout', '/api/admin/logout', undefined, ACCESS.PUBLIC],
     ['GET', '/admin/me', '/api/admin/me', undefined, ACCESS.SESSION],
@@ -312,7 +318,7 @@ describe('Roles por HTTP', () => {
     ['GET', '/inventory/summary', '/api/inventory/summary', undefined, ACCESS.STAFF],
     ['GET', '/orders', '/api/orders', undefined, ACCESS.STAFF],
     ['GET', '/orders/:id', '/api/orders/PD-NO-EXISTE', undefined, ACCESS.STAFF],
-    ['POST', '/orders', '/api/orders', {}, ACCESS.PUBLIC],
+    ['POST', '/orders', '/api/orders', {}, ACCESS.CUSTOMER],
     ['POST', '/orders/:id/payment', '/api/orders/PD-NO-EXISTE/payment', { method: 'efectivo' }, ACCESS.STAFF],
     ['PATCH', '/orders/:id/status', '/api/orders/PD-NO-EXISTE/status', { status: 'enviado' }, ACCESS.STAFF],
     ['GET', '/requisition/today', '/api/requisition/today', undefined, ACCESS.STAFF],
@@ -331,16 +337,37 @@ describe('Roles por HTTP', () => {
     ['GET', '/users', '/api/users', undefined, ACCESS.OWNER],
     ['POST', '/users', '/api/users', {}, ACCESS.OWNER],
     ['PATCH', '/users/:id', '/api/users/US-9999', { active: true }, ACCESS.OWNER],
+    ['GET', '/my/orders', '/api/my/orders', undefined, ACCESS.CUSTOMER],
+    ['GET', '/my/orders/:id', '/api/my/orders/PD-NO-EXISTE', undefined, ACCESS.CUSTOMER],
+    ['GET', '/my/profile', '/api/my/profile', undefined, ACCESS.CUSTOMER],
+    ['PATCH', '/my/profile', '/api/my/profile', {}, ACCESS.CUSTOMER],
+    ['POST', '/my/password', '/api/my/password', {}, ACCESS.CUSTOMER],
+    ['GET', '/customers', '/api/customers', undefined, ACCESS.STAFF],
+    ['PATCH', '/customers/:id', '/api/customers/CL-9999', { active: true }, ACCESS.OWNER],
   ];
 
+  // Perfiles: anónimo, cliente (cuenta de la tienda), vendedor, Dueño integrado y Dueño guardado.
+  const PROFILES = ['anonimo', 'cliente', 'vendedor', 'dueno', 'dueno-guardado'];
   const ALLOWED = Object.freeze({
-    [ACCESS.PUBLIC]: new Set(['anonimo', 'vendedor', 'dueno', 'dueno-guardado']),
+    [ACCESS.PUBLIC]: new Set(PROFILES),
     [ACCESS.SESSION]: new Set(['vendedor', 'dueno', 'dueno-guardado']),
     [ACCESS.STAFF]: new Set(['vendedor', 'dueno', 'dueno-guardado']),
     [ACCESS.OWNER]: new Set(['dueno', 'dueno-guardado']),
+    [ACCESS.CUSTOMER]: new Set(['cliente']),
   });
 
-  const clientFor = (name) => ({ anonimo: anonymous, vendedor: seller, dueno: owner, 'dueno-guardado': storedOwner })[name];
+  /**
+   * Rechazo esperado. Las políticas de administración ven al cliente como alguien sin sesión de administración (401);
+   * la política de cliente da 401 sin sesión y 403 a la administración (no compra ni tiene cuenta de cliente).
+   */
+  const deniedStatus = (policy, principal) => {
+    if (policy === ACCESS.CUSTOMER) return principal === 'anonimo' ? 401 : 403;
+    return principal === 'anonimo' || principal === 'cliente' ? 401 : 403;
+  };
+
+  const clientFor = (name) => ({
+    anonimo: anonymous, cliente: customer, vendedor: seller, dueno: owner, 'dueno-guardado': storedOwner,
+  })[name];
 
   const callRoute = async (client, method, url, body) => {
     if (url === '/api/events') {
@@ -373,14 +400,19 @@ describe('Roles por HTTP', () => {
   });
 
   for (const [method, routePath, url, body, policy] of MATRIX) {
-    for (const principal of ['anonimo', 'vendedor', 'dueno', 'dueno-guardado']) {
+    for (const principal of PROFILES) {
       const allowed = ALLOWED[policy].has(principal);
-      const expectation = allowed ? 'permitido' : principal === 'anonimo' ? '401' : '403';
+      const expectation = allowed ? 'permitido' : String(deniedStatus(policy, principal));
       test(`${method} ${routePath} · ${principal} → ${expectation}`, async () => {
         // El cierre de sesión revoca el token: se prueba con un cliente propio para no matar las sesiones compartidas.
-        const client = routePath === '/admin/logout' ? createClient(server.baseUrl) : clientFor(principal);
+        const client = routePath.endsWith('/logout') ? createClient(server.baseUrl) : clientFor(principal);
         const res = await callRoute(client, method, url, body);
         if (allowed) {
+          // /auth/me es pública pero responde 401 por sí misma a quien no tiene ninguna sesión.
+          if (routePath === '/auth/me' && principal === 'anonimo') {
+            assert.equal(res.status, 401);
+            return;
+          }
           // El Dueño integrado recibe 403 en /admin/password por otra razón (se cambia con admin:setup), no por su rol.
           if (routePath === '/admin/password' && principal === 'dueno') {
             assert.equal(res.status, 403);
@@ -391,7 +423,7 @@ describe('Roles por HTTP', () => {
           assert.notEqual(res.status, 403, 'no debe negar el permiso');
           return;
         }
-        assert.equal(res.status, principal === 'anonimo' ? 401 : 403);
+        assert.equal(res.status, deniedStatus(policy, principal));
         assert.ok(res.json?.error, 'el rechazo trae un mensaje claro');
       });
     }
@@ -515,14 +547,14 @@ describe('Roles por HTTP', () => {
   describe('operación del vendedor y auditoría', () => {
     test('registra pago y avanza un pedido; el historial guarda su usuario como actor', async () => {
       const part = seed.parts.find((p) => p.stock >= 2);
-      const placed = await anonymous.post('/api/orders', { ...ORDER_CONTACT, lines: [{ sku: part.sku, quantity: 1 }] });
+      const placed = await (await registerCustomer(server.baseUrl)).client.post('/api/orders', { ...ORDER_CONTACT, lines: [{ sku: part.sku, quantity: 1 }] });
       assert.equal(placed.status, 201);
       const paid = await seller.post(`/api/orders/${placed.json.id}/payment`, { method: 'efectivo' });
       assert.equal(paid.status, 200);
       assert.equal(paid.json.payment.actor, 'vendedor.uno');
       const shipped = await seller.patch(`/api/orders/${placed.json.id}/status`, { status: 'enviado' });
       assert.equal(shipped.json.history.at(-1).actor, 'vendedor.uno');
-      const cancelled = await owner.patch(`/api/orders/${(await anonymous.post('/api/orders', { ...ORDER_CONTACT, lines: [{ sku: part.sku, quantity: 1 }] })).json.id}/status`, { status: 'cancelado' });
+      const cancelled = await owner.patch(`/api/orders/${(await (await registerCustomer(server.baseUrl)).client.post('/api/orders', { ...ORDER_CONTACT, lines: [{ sku: part.sku, quantity: 1 }] })).json.id}/status`, { status: 'cancelado' });
       assert.equal(cancelled.json.history.at(-1).actor, admin.email);
     });
 
@@ -696,7 +728,7 @@ describe('Roles por HTTP', () => {
       const stream = await openEventStream(server.baseUrl, { cookie: session.cookieValue() });
       try {
         const part = seed.parts.find((p) => p.stock >= 2);
-        await anonymous.post('/api/orders', { ...ORDER_CONTACT, lines: [{ sku: part.sku, quantity: 1 }] });
+        await (await registerCustomer(server.baseUrl)).client.post('/api/orders', { ...ORDER_CONTACT, lines: [{ sku: part.sku, quantity: 1 }] });
         const received = await stream.waitFor('event: order.changed');
         for (const field of ['cost', 'margin', 'supplier', 'passwordHash']) assert.equal(received.includes(`"${field}"`), false, field);
         await owner.patch(`/api/users/${user.id}`, { active: false });

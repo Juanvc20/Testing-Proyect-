@@ -1,0 +1,10 @@
+/* Etapa 6: pantalla única de acceso (/login.html). Completa css/admin/login.css; solo usa los tokens existentes. */
+.auth-modes {
+  inline-size: 100%;
+}
+
+.auth-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}

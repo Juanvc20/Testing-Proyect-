@@ -9,8 +9,10 @@ import { LOGIN_REQUIRED_MESSAGE } from '../../services/authService.js';
  *  - session: cualquier sesión válida (perfil y cambio de contraseña propio).
  *  - staff:   Dueño o vendedor (operación diaria; los datos de costo se redactan para el vendedor).
  *  - owner:   solo el Dueño.
+ *  - customer: solo una sesión de cliente (Etapa 6). Sin sesión, 401; con sesión de administrador, 403: la administración
+ *             no compra ni usa cuentas de cliente. Las sesiones de cliente nunca pasan las políticas anteriores.
  */
-export const ACCESS = Object.freeze({ PUBLIC: 'public', SESSION: 'session', STAFF: 'staff', OWNER: 'owner' });
+export const ACCESS = Object.freeze({ PUBLIC: 'public', SESSION: 'session', STAFF: 'staff', OWNER: 'owner', CUSTOMER: 'customer' });
 
 /** Roles que admite cada política con sesión. */
 export const ROLES_BY_ACCESS = Object.freeze({
@@ -18,6 +20,8 @@ export const ROLES_BY_ACCESS = Object.freeze({
   [ACCESS.STAFF]: Object.freeze([ROLES.OWNER, ROLES.SELLER]),
   [ACCESS.OWNER]: Object.freeze([ROLES.OWNER]),
 });
+
+export const CUSTOMER_ONLY_MESSAGE = 'Esta acción es solo para cuentas de cliente: las cuentas de administración no compran ni tienen «Mi cuenta»';
 
 const forbiddenMessage = (role) => `Tu rol (${ROLE_LABELS[role] ?? role}) no tiene permiso para esta acción`;
 
@@ -32,6 +36,13 @@ export function requireRole(...roles) {
   };
 }
 
+/** Middleware: 401 sin sesión de cliente; 403 si quien llama es administración. */
+export function requireCustomer(req, res, next) {
+  if (res.locals.customer) return next();
+  if (res.locals.admin) throw new ForbiddenError(CUSTOMER_ONLY_MESSAGE);
+  throw new UnauthorizedError(LOGIN_REQUIRED_MESSAGE);
+}
+
 /** Marca un middleware con su política para que se pueda auditar desde el enrutador. */
 const tagged = (policy, middleware) => Object.assign(middleware, { accessPolicy: policy });
 
@@ -42,6 +53,7 @@ export function createAccessGuards() {
     session: tagged(ACCESS.SESSION, requireRole(...ROLES_BY_ACCESS[ACCESS.SESSION])),
     staff: tagged(ACCESS.STAFF, requireRole(...ROLES_BY_ACCESS[ACCESS.STAFF])),
     owner: tagged(ACCESS.OWNER, requireRole(...ROLES_BY_ACCESS[ACCESS.OWNER])),
+    customer: tagged(ACCESS.CUSTOMER, requireCustomer),
   });
 }
 
