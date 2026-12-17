@@ -10,13 +10,15 @@ const STREAM_HEADERS = Object.freeze({
   'X-Accel-Buffering': 'no', // evita que un proxy inverso retenga el flujo
 });
 
+const ADMIN_ONLY_EVENTS = new Set([LIVE_EVENTS.ORDER_CHANGED, LIVE_EVENTS.VEHICLE_REQUEST_CHANGED]);
+
 /**
  * Sin sesión, `stock.changed` no revela el motivo ni la cantidad del movimiento (p. ej. ventas) y
- * `order.changed` no se envía: la actividad de pedidos es solo del administrador (devuelve `null`).
+ * `order.changed` y `vehicleRequest.changed` no se envían: esa actividad es solo del administrador (devuelve `null`).
  */
 function visibleTo(isAdmin, type, payload) {
   if (isAdmin) return payload;
-  if (type === LIVE_EVENTS.ORDER_CHANGED) return null;
+  if (ADMIN_ONLY_EVENTS.has(type)) return null;
   if (type !== LIVE_EVENTS.STOCK_CHANGED) return payload;
   const { delta, reason, ...publicPayload } = payload;
   return publicPayload;

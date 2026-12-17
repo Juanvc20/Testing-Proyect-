@@ -266,7 +266,7 @@ D-17 parcial, el selector de `D-19` si exige romper la regla de estado por fila,
 |---|---|
 | `GET /health`, `/events`, `/categories`, `/vehicles`, `/origins`, `GET /parts`, `/parts/:sku`, `GET /used-vehicles*`, `POST /orders`, `POST /admin/login`, `POST /admin/logout` | public (`/parts*` devuelve vista pública, de vendedor o completa según la sesión) |
 | `GET /admin/me`, `POST /admin/password` | session |
-| `GET /inventory/summary`, `/orders*` (gestión), `/requisition/*`, `/complaints*`, `POST|PUT|PATCH|DELETE /used-vehicles*` | staff (con redacción para el vendedor) |
+| `GET /inventory/summary`, `/orders*` (gestión), `/requisition/*`, `/complaints*`, `POST|PUT|PATCH|DELETE /used-vehicles*`, `/vehicle-requests*` | staff (con redacción para el vendedor) |
 | `POST|PUT|DELETE /parts*`, `POST /parts/:sku/stock`, `PATCH /parts/:sku/price`, `GET /movements`, `/users*` | owner |
 
 ### 12.1 API de usuarios (solo Dueño)
@@ -291,3 +291,19 @@ Ver README «Campos redactados para el vendedor». La lista es la del contrato; 
 - `POST /api/orders` requiere cliente y guarda `customerId`. `GET /api/my/orders`, `GET /api/my/orders/:id` (404 si es de otro; vista sin historial, actores ni referencias de pago), `GET|PATCH /api/my/profile {name?,phone?}`, `POST /api/my/password` (sube `sessionVersion`, mantiene la sesión actual con cookie nueva; 5 fallos → 429).
 - Personal: `GET /api/customers` (Dueño y Vendedor), `PATCH /api/customers/:id {active?,password?}` (solo Dueño; sube `sessionVersion`).
 - Interfaz: `/login.html` (`?next=` con lista blanca), vista `#cuenta` en la tienda, vista `#clientes` en el panel.
+
+## 14. Solicitudes de compra de vehículos usados
+
+- Colección `vehicleRequests` (ids `SV-0001`…, contador `SV`; JsonStore y PostgresStore). Campos: `sku`, `vehicle` (copia `{ brand, model, year }` del momento del envío), `customerId`, `message` (opcional, máx. 300), `status`, `createdAt`, `updatedAt`, `history` (`[{ status, at, actor }]`).
+- Estados: `recibida` → `contactada` → `cerrada`, o `descartada`. Transiciones: recibida→contactada|cerrada|descartada, contactada→cerrada|descartada; `cerrada` y `descartada` son finales (409 con cualquier otra). «Abiertas»: recibida y contactada.
+- `POST /api/used-vehicles/:sku/requests { message? }` (`guard.customer`: 401 sin sesión, 403 con sesión de personal) → 201 `{ id, sku, vehicle, message, status, createdAt, updatedAt }`. 400 con cualquier campo distinto de `message` o mensaje inválido; 404 si el vehículo no existe o está vendido; 409 si está reservado o si el cliente ya tiene una solicitud abierta por ese vehículo; 429 (con `Retry-After`) a la 11.ª solicitud por cliente en una hora (el cuerpo inválido no gasta cupo; los contadores viven en memoria).
+- `GET /api/my/vehicle-requests` (`guard.customer`) → arreglo de las del cliente, recientes primero, con la vista del cliente (sin `history` ni datos internos).
+- `GET /api/vehicle-requests[?status=]` (`guard.staff`) → `{ total, items }`; cada ítem trae la vista del cliente más `history` y `customer: { id, name, email, phone }` (nunca hash ni versión de sesión). `PATCH /api/vehicle-requests/:id { status }` (`guard.staff`) → la solicitud actualizada; 400 estado inválido, 404, 409 transición no permitida. El `actor` del historial es el usuario que actuó.
+- Evento SSE `vehicleRequest.changed` → `{ reason: "created" | "status", id, status, at }`. Solo lo reciben conexiones con sesión de administrador; no lleva datos del cliente ni el mensaje.
+- Tienda: botones `data-vehicle-action="buy|status"` + `data-vehicle-sku` en cada tarjeta; diálogos `data-vehicle-status-dialog` y `data-vehicle-buy-dialog` en `index.html` (lógica en `js/vehicleActions.js`). Con el vehículo reservado o vendido, «Quiero comprarlo» queda deshabilitado y la razón se escribe en la tarjeta. «Mi cuenta» lista las solicitudes (`data-account-requests`).
+- Panel: sección «Solicitudes de compra» dentro de la vista Vehículos (ganchos `data-admin-vehicle-requests*`, `data-admin-vehicle-request-*`), con el contador de nuevas (`data-admin-vehicle-requests-pending`) en el enlace del menú.
+
+### 14.1 Lotes de vehículos del seed en bases existentes
+- `seed.json` declara los lotes en `meta.vehicleBatches` (`{ "2026-12-lote-2": ["VH-0007", …, "VH-0014"] }`). Cada almacén guarda en su `meta` los lotes ya aplicados (`seedVehicleBatches`: archivo JSON en `meta`, PostgreSQL en la tabla `meta`).
+- Al arrancar, por cada lote sin aplicar se añaden los vehículos del seed cuyo sku **no exista** y se sube el contador `VH` si hace falta; después el lote queda marcado. Un vehículo que el Dueño borre más tarde no vuelve. Un sku que ya existe (p. ej. uno creado por el Dueño) se respeta y esa ficha del seed no se añade. Lógica pura en `repositories/seedBatches.js`.
+- Una base sin marcador (anterior a esto) recibe el lote una vez, aunque tenga la colección vacía. Una base nueva nace con los 14 y ya marcada.

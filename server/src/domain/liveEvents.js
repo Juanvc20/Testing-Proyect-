@@ -7,6 +7,7 @@ export const LIVE_EVENTS = Object.freeze({
   CATALOG_CHANGED: 'catalog.changed',
   USED_VEHICLE_CHANGED: 'usedVehicle.changed',
   ORDER_CHANGED: 'order.changed',
+  VEHICLE_REQUEST_CHANGED: 'vehicleRequest.changed',
 });
 
 export const CATALOG_CHANGES = Object.freeze({
@@ -35,3 +36,6 @@ export const usedVehicleChangedPayload = ({ reason, sku, at }) => ({ reason, sku
 
 /** Etapa 4: un pedido se creó o cambió. `reason` ∈ created | paid | status. Solo lo reciben los administradores y no lleva datos del cliente. */
 export const orderChangedPayload = ({ reason, id, status, at }) => ({ reason, id, status, at });
+
+/** Solicitudes de compra de vehículos: se creó o cambió una. `reason` ∈ created | status. Solo la reciben los administradores y no lleva datos del cliente. */
+export const vehicleRequestChangedPayload = ({ reason, id, status, at }) => ({ reason, id, status, at });

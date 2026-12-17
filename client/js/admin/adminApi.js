@@ -72,6 +72,9 @@ export const adminApi = {
   createRequisitionRequest: (input) => request('/requisition/requests', { method: 'POST', body: input }),
   changeRequestStatus: (id, status) => request(`/requisition/requests/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status } }),
 
+  vehicleRequests: () => request('/vehicle-requests'),
+  changeVehicleRequestStatus: (id, status) => request(`/vehicle-requests/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status } }),
+
   customers: () => request('/customers'),
   updateCustomer: (id, changes) => request(`/customers/${encodeURIComponent(id)}`, { method: 'PATCH', body: changes }),
 

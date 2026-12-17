@@ -65,6 +65,8 @@ Con sesión del panel (401 sin ella; algunas rutas solo del Dueño, ver Etapa 5)
 
 Con sesión, además: `POST /api/used-vehicles` · `PUT|DELETE /api/used-vehicles/:sku` · `PATCH /api/used-vehicles/:sku/status`. Con sesión, `GET /api/used-vehicles*` devuelve también los vendidos y las fechas de alta y actualización.
 
+Solicitudes de compra de vehículos (cliente con sesión): `POST /api/used-vehicles/:sku/requests` · `GET /api/my/vehicle-requests`; personal: `GET /api/vehicle-requests` · `PATCH /api/vehicle-requests/:id`.
+
 Sesión única (Etapa 6): `POST /api/auth/login` · `POST /api/auth/register` · `POST /api/auth/logout` · `GET /api/auth/me`; cliente: `GET /api/my/orders[/:id]` · `GET|PATCH /api/my/profile` · `POST /api/my/password`; personal: `GET /api/customers` · `PATCH /api/customers/:id` (Dueño). Antiguas: `POST /api/admin/login` · `POST /api/admin/logout` · `POST /api/admin/password` · `GET /api/admin/me` (`{ username, displayName, role }`). Usuarios (solo Dueño): `GET /api/users` · `POST /api/users` · `PATCH /api/users/:id`.
 
 ## Etapa 2: vehículos usados
@@ -76,9 +78,9 @@ Sección de vehículos de segunda mano, en la misma aplicación, con la misma ba
 - **Panel** (`/admin/#vehiculos`): tabla con búsqueda y filtro de estado, alta y edición en un diálogo, estado cambiable desde la propia fila, y baja con confirmación. En pantallas de 64 rem o menos, las filas pasan a tarjetas.
 - **Tienda**: enlace «Vehículos usados» en la navegación (`#usados`) y bloque destacado en `#tienda`.
 - **En vivo**: cada alta, edición, cambio de estado o baja emite `usedVehicle.changed` (`{ reason, sku, at }`) por `/api/events`; la tienda y el panel se actualizan solos.
-- **Bases de datos existentes**: al arrancar, si `db.json` no tiene la colección `usedVehicles`, se completa desde `seed.json` (los 6 vehículos de ejemplo y su contador `VH`) sin tocar ninguna colección que ya exista. Si prefieres empezar sin ejemplos, elimina los vehículos desde el panel.
+- **Bases de datos existentes**: al arrancar, si `db.json` no tiene la colección `usedVehicles`, se completa desde `seed.json` (los vehículos de ejemplo y su contador `VH`; los lotes nuevos del seed se añaden una sola vez, ver «Solicitudes de compra de vehículos usados») sin tocar ninguna colección que ya exista. Si prefieres empezar sin ejemplos, elimina los vehículos desde el panel.
 
-Los datos de `server/data/seed.json`, incluidos los 6 vehículos usados (Toyota Corolla, Honda CR-V, Ford F-150, Nissan Sentra, BMW Serie 3 y Chevrolet Silverado, este último «vendido» para demostrar que no se lista), son de ejemplo.
+Los datos de `server/data/seed.json`, incluidos los 14 vehículos usados (Toyota Corolla, Honda CR-V, Ford F-150, Nissan Sentra, BMW Serie 3 y Chevrolet Silverado —este último «vendido» para demostrar que no se lista—, más Hyundai Elantra, Kia Sportage, Mazda CX-5, Mercedes-Benz Clase C, Volkswagen Jetta, Jeep Wrangler —reservado—, Dodge Ram 1500 y Mitsubishi Outlander), son de ejemplo.
 
 ## Etapa 4: pedidos con estados y pago registrado a mano
 No hay cobro en línea ni proveedor de pagos: el cliente hace el pedido en la web, el negocio lo gestiona y el pago **se registra a mano** en el panel. La moneda sigue siendo US$.
@@ -109,6 +111,7 @@ Dos roles, mismo panel y mismo diseño. Los estilos nuevos están en `client/css
 | Quejas (ver, crear, cambiar estado) | Sí, con costo de la solución | Sí, sin costo de la solución |
 | Requisa (ver, solicitudes de clientes, marcar pedida) | Sí, con costos y proveedor | Sí, sin costos ni proveedor |
 | Vehículos usados (alta, edición, estado, baja) | Sí | Sí |
+| Solicitudes de compra de vehículos (ver con datos de contacto y cambiar estado) | Sí | Sí |
 | Inventario | Lectura y escritura | Solo lectura, sin costo, margen ni proveedor |
 | Entradas y salidas de stock, precios, alta, edición y baja de piezas | Sí | No (403) |
 | Movimientos | Sí | No (403) |
@@ -139,3 +142,11 @@ La autorización se aplica en el **servidor**: cada ruta de `/api` declara una p
 - **Límites.** 5 registros por hora y por IP (429 con `Retry-After`), 10 pedidos por hora, 30 líneas y 50 unidades por pedido, 5 fallos de contraseña actual al cambiarla, y el limitador de intentos de login existente.
 - **Recuperación de contraseña por el negocio.** No hay verificación de correo ni correos de recuperación: el Dueño restablece la contraseña en el panel (**Clientes**), lo que cierra las sesiones del cliente. El Dueño también activa o desactiva cuentas; el Vendedor solo consulta la lista.
 - **Datos personales guardados:** nombre, correo, teléfono, hash scrypt de la contraseña (nunca se devuelve), fecha de alta y último acceso, y el vínculo con sus pedidos.
+
+## Solicitudes de compra de vehículos usados
+
+- **Tienda (`/#usados`)**: cada tarjeta tiene **«Quiero comprarlo»** y **«Ver estado»**. «Ver estado» abre un diálogo con marca, modelo, año, millaje, precio, descripción, el estado del vehículo (disponible / reservado / vendido) y, si el cliente tiene sesión y ya pidió ese vehículo, el estado de su solicitud; consulta datos frescos al abrirlo. «Quiero comprarlo» exige cuenta de cliente: sin sesión muestra un aviso con enlace a `/login.html?next=usados`; una sesión de administración recibe un aviso (no puede solicitar, igual que en el carrito); un vehículo reservado o vendido deja el botón deshabilitado con la razón escrita. Con sesión de cliente abre una confirmación con mensaje opcional (hasta 300 caracteres). No hay pago en línea ni la solicitud reserva el vehículo: el negocio contacta al cliente.
+- **Mi cuenta** muestra «Mis solicitudes de vehículos» con vehículo, fecha, estado y mensaje.
+- **Estados**: `recibida` → `contactada` → `cerrada` (o `descartada`); cerrada y descartada son finales. **Una sola solicitud abierta por cliente y vehículo** (409) y **10 solicitudes por hora y cliente** (429; contador en memoria). El cliente no puede enviar más campos que `message`.
+- **Panel** (`/admin/#vehiculos`, sección «Solicitudes de compra»): tabla con vehículo, cliente, contacto (correo y teléfono como enlaces), fecha, mensaje y un selector que solo ofrece las transiciones válidas; el menú lateral muestra cuántas solicitudes están en «recibida». Lo ven y gestionan Dueño y Vendedor. Evento en vivo `vehicleRequest.changed` solo para administradores.
+- **Vehículos de ejemplo nuevos en bases existentes**: al arrancar, cada base (archivo JSON o PostgreSQL) recibe **una sola vez** los vehículos del lote del seed cuyo sku no exista (el marcador `seedVehicleBatches` vive en `meta`). Un vehículo que el Dueño borre después no vuelve a aparecer. Si ya habías creado un vehículo propio con un sku del lote (`VH-0007` en adelante), se conserva el tuyo y esa ficha del seed no se añade.

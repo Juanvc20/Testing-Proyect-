@@ -1,8 +1,9 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { planVehicleBatches, APPLIED_BATCHES_META } from './seedBatches.js';
 
-const EMPTY_DB = () => ({ meta: { counters: {} }, parts: [], orders: [], complaints: [], requests: [], movements: [], usedVehicles: [], users: [], customers: [] });
+const EMPTY_DB = () => ({ meta: { counters: {} }, parts: [], orders: [], complaints: [], requests: [], movements: [], usedVehicles: [], users: [], customers: [], vehicleRequests: [] });
 
 /**
  * Almacén de documentos respaldado por un archivo JSON.
@@ -35,6 +36,7 @@ export class JsonStore {
       if (err.code !== 'ENOENT') throw err;
       const seed = seedFile ? JSON.parse(await fs.readFile(seedFile, 'utf8')) : {};
       this.#data = { ...EMPTY_DB(), ...seed };
+      this.#applySeedBatches(seed);
       await this.#persist();
       return this;
     }
@@ -42,8 +44,21 @@ export class JsonStore {
     const seed = seedFile ? JSON.parse(await fs.readFile(seedFile, 'utf8')) : {};
     const { data, completed } = completeMissingCollections(stored, seed);
     this.#data = { ...EMPTY_DB(), ...data };
-    if (completed.length > 0) await this.#persist();
+    const batchesApplied = this.#applySeedBatches(seed);
+    if (completed.length > 0 || batchesApplied) await this.#persist();
     return this;
+  }
+
+  /** Añade los vehículos de los lotes del seed que esta base aún no aplicó. Devuelve `true` si algo cambió. */
+  #applySeedBatches(seed) {
+    const meta = this.#data.meta;
+    const plan = planVehicleBatches({
+      vehicles: this.#data.usedVehicles, counters: meta.counters ?? {}, applied: meta[APPLIED_BATCHES_META] ?? [], seed,
+    });
+    if (!plan) return false;
+    this.#data.usedVehicles = [...this.#data.usedVehicles, ...plan.toAdd];
+    this.#data.meta = { ...meta, counters: plan.counters, [APPLIED_BATCHES_META]: plan.applied };
+    return true;
   }
 
   collection(name) {

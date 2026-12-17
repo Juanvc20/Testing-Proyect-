@@ -2,6 +2,7 @@ import { api } from './api.js';
 import { addToCart, getCart, onCartChange } from './cart.js';
 import { toast, applyLiveStock, applyLivePrice } from './components/ui.js';
 import { loadSession, onSessionChange } from './session.js';
+import { mountVehicleActions } from './vehicleActions.js';
 import { subscribeLive, onLiveStatus, LIVE_STATUS } from './live.js';
 import * as store from './views/store.js';
 import * as catalog from './views/catalog.js';
@@ -141,6 +142,8 @@ function paintAccountLink(session) {
 }
 onSessionChange(paintAccountLink);
 loadSession().catch((err) => console.error('No se pudo cargar la sesión:', err));
+
+mountVehicleActions();
 
 window.addEventListener('hashchange', render);
 render();

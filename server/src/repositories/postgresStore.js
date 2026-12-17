@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { planVehicleBatches, APPLIED_BATCHES_META } from './seedBatches.js';
 
 /** Campo que identifica a cada documento de cada colección. */
 const COLLECTION_KEYS = Object.freeze({
@@ -11,6 +12,7 @@ const COLLECTION_KEYS = Object.freeze({
   usedVehicles: 'sku',
   users: 'id',
   customers: 'id',
+  vehicleRequests: 'id',
 });
 const COLLECTION_NAMES = Object.keys(COLLECTION_KEYS);
 const INITIALIZED_META = 'collections';
@@ -50,6 +52,9 @@ export class PostgresStore {
   /** Lo último guardado: colección → (clave → JSON) y contadores. Sirve para calcular qué cambió. */
   #saved = new Map();
   #savedCounters = {};
+  /** Lotes de vehículos del seed ya aplicados (guardados en la tabla `meta`). */
+  #appliedBatches = [];
+  #savedBatches = [];
   #txContext = new AsyncLocalStorage();
   #txLock = Promise.resolve();
 
@@ -69,11 +74,14 @@ export class PostgresStore {
     await this.#db.acquireLock(LOCK_KEY, { timeoutMs: this.#lockTimeoutMs });
     for (const statement of SCHEMA) await this.#db.query(statement);
 
-    const [documents, counters, meta] = await Promise.all([
+    const [documents, counters, meta, batches] = await Promise.all([
       this.#db.query('SELECT collection, data FROM documents ORDER BY seq'),
       this.#db.query('SELECT prefix, value::int AS value FROM counters'),
       this.#db.query('SELECT value FROM meta WHERE name = $1', [INITIALIZED_META]),
+      this.#db.query('SELECT value FROM meta WHERE name = $1', [APPLIED_BATCHES_META]),
     ]);
+    this.#appliedBatches = [...(batches.rows[0]?.value ?? [])];
+    this.#savedBatches = this.#appliedBatches;
     const data = emptyData();
     for (const { collection, data: doc } of documents.rows) data[collection]?.push(doc);
     data.meta.counters = Object.fromEntries(counters.rows.map(({ prefix, value }) => [prefix, value]));
@@ -83,6 +91,7 @@ export class PostgresStore {
     const initialized = new Set(meta.rows[0]?.value ?? []);
     const pending = COLLECTION_NAMES.filter((name) => !initialized.has(name));
     if (pending.length > 0) await this.#initialize(pending, initialized, { seedFile, importFile });
+    await this.#applySeedBatches(seedFile);
     return this;
   }
 
@@ -126,6 +135,18 @@ export class PostgresStore {
     await this.#db.close();
   }
 
+  /** Añade (una sola vez por lote) los vehículos del seed que esta base aún no recibió. */
+  async #applySeedBatches(seedFile) {
+    const plan = planVehicleBatches({
+      vehicles: this.#data.usedVehicles, counters: this.#data.meta.counters, applied: this.#appliedBatches, seed: await readJsonIfExists(seedFile),
+    });
+    if (!plan) return;
+    this.#data.usedVehicles = [...this.#data.usedVehicles, ...plan.toAdd];
+    this.#data.meta.counters = plan.counters;
+    this.#appliedBatches = plan.applied;
+    await this.#save();
+  }
+
   async #initialize(pending, initialized, { seedFile, importFile }) {
     const [imported, seed] = await Promise.all([readJsonIfExists(importFile), readJsonIfExists(seedFile)]);
     for (const name of pending) {
@@ -144,7 +165,8 @@ export class PostgresStore {
   /** Guarda en una sola transacción SQL todo lo que cambió desde la última vez. */
   async #save({ initializedCollections = null } = {}) {
     const changes = this.#diff();
-    const hasChanges = changes.upserts.length > 0 || changes.deletes.length > 0 || changes.counters.length > 0;
+    const batchesChanged = JSON.stringify(this.#appliedBatches) !== JSON.stringify(this.#savedBatches);
+    const hasChanges = changes.upserts.length > 0 || changes.deletes.length > 0 || changes.counters.length > 0 || batchesChanged;
     if (!hasChanges && !initializedCollections) return;
 
     await this.#db.transaction(async (tx) => {
@@ -165,6 +187,13 @@ export class PostgresStore {
            SELECT t.prefix, t.value FROM unnest($1::text[], $2::bigint[]) AS t(prefix, value)
            ON CONFLICT (prefix) DO UPDATE SET value = EXCLUDED.value`,
           [changes.counters.map(([prefix]) => prefix), changes.counters.map(([, value]) => value)],
+        );
+      }
+      if (batchesChanged) {
+        await tx.query(
+          `INSERT INTO meta (name, value) VALUES ($1, $2::jsonb)
+           ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value`,
+          [APPLIED_BATCHES_META, JSON.stringify(this.#appliedBatches)],
         );
       }
       if (initializedCollections) {
@@ -198,6 +227,7 @@ export class PostgresStore {
       this.#saved.set(collection, new Map(this.#data[collection].map((doc) => [String(doc[keyField]), JSON.stringify(doc)])));
     }
     this.#savedCounters = { ...this.#data.meta.counters };
+    this.#savedBatches = [...this.#appliedBatches];
   }
 }
 

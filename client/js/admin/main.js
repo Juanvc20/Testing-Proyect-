@@ -8,6 +8,7 @@ import { mountNavigation } from './navigation.js';
 import { mountInventoryView } from './inventoryView.js';
 import { mountMovementsView } from './movementsView.js';
 import { mountVehiclesView } from './vehiclesView.js';
+import { mountVehicleRequestsView } from './vehicleRequestsView.js';
 import { mountOrdersView } from './ordersView.js';
 import { mountPricesView } from './pricesView.js';
 import { mountComplaintsView } from './complaintsView.js';
@@ -22,6 +23,7 @@ const MOVEMENTS_REFRESH_DELAY_MS = 400;
 const REQUISITION_HASH = '#requisa';
 const COMPLAINTS_HASH = '#quejas';
 const CUSTOMERS_HASH = '#clientes';
+const VEHICLES_HASH = '#vehiculos';
 
 /** Arranque del panel: sesión, datos iniciales, vistas y actualización en vivo. */
 async function start() {
@@ -63,6 +65,7 @@ async function mountPanel(toast, session) {
   if (isOwner) mountPricesView(document, { store, toast });
   const movements = isOwner ? mountMovementsView(document, { toast }) : null;
   const vehicles = mountVehiclesView(document, { toast, confirmAction });
+  const vehicleRequests = mountVehicleRequestsView(document, { toast });
   let customers = null; // se crea después de Pedidos, que le da la lista de pedidos de cada cliente
   const orders = mountOrdersView(document, { toast, confirmAction, getCustomer: (id) => customers?.get(id) ?? null });
   customers = mountCustomersView(document, { toast, confirmAction, role, getOrders: orders.list });
@@ -71,7 +74,7 @@ async function mountPanel(toast, session) {
   const users = isOwner ? mountUsersView(document, { toast, confirmAction, currentUserId: session.id }) : null;
   store.replaceAll(parts.items);
 
-  const loaders = [vehicles, orders, complaints, requisition, customers, movements, users].filter(Boolean);
+  const loaders = [vehicles, vehicleRequests, orders, complaints, requisition, customers, movements, users].filter(Boolean);
   await Promise.all(loaders.map((view) => view.reload()));
   customers.repaint(); // el número de pedidos de cada cliente depende de que Pedidos ya esté cargado
 
@@ -81,11 +84,12 @@ async function mountPanel(toast, session) {
   refreshOnShow(COMPLAINTS_HASH, complaints);
   refreshOnShow(REQUISITION_HASH, requisition);
   refreshOnShow(CUSTOMERS_HASH, customers);
+  refreshOnShow(VEHICLES_HASH, vehicleRequests);
 
-  startLiveUpdates({ store, movements, vehicles, orders, customers, requisition, toast });
+  startLiveUpdates({ store, movements, vehicles, vehicleRequests, orders, customers, requisition, toast });
 }
 
-function startLiveUpdates({ store, movements, vehicles, orders, customers, requisition, toast }) {
+function startLiveUpdates({ store, movements, vehicles, vehicleRequests, orders, customers, requisition, toast }) {
   const paintStatus = createLiveStatusIndicator(document);
   let movementsTimer;
   const scheduleMovementsReload = () => {
@@ -121,6 +125,7 @@ function startLiveUpdates({ store, movements, vehicles, orders, customers, requi
     'catalog.changed': reloadCatalog,
     'usedVehicle.changed': () => vehicles.reload(),
     'order.changed': reloadOrders,
+    'vehicleRequest.changed': () => vehicleRequests.reload(),
   };
 
   // Tras una caída, los eventos perdidos se recuperan recargando los datos al volver la conexión.
@@ -138,6 +143,7 @@ function startLiveUpdates({ store, movements, vehicles, orders, customers, requi
     needsResync = false;
     reloadCatalog();
     vehicles.reload();
+    vehicleRequests.reload();
     reloadOrders();
     customers.reload();
     scheduleMovementsReload();

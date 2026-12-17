@@ -11,11 +11,13 @@ const PART_IMAGES = new Set([
 ]);
 const VEHICLE_IMAGES = new Set([
   'toyota-corolla', 'honda-cr-v', 'ford-f-150', 'nissan-sentra', 'bmw-serie-3', 'chevrolet-silverado',
+  'hyundai-elantra', 'kia-sportage', 'mazda-cx-5', 'mercedes-benz-clase-c', 'volkswagen-jetta',
+  'jeep-wrangler', 'dodge-ram-1500', 'mitsubishi-outlander',
 ]);
 
 const slugOf = (text) => String(text)
   .normalize('NFD')
-  .replace(/[̀-ͯ]/g, '')
+  .replace(/[\u0300-\u036f]/g, '')
   .toLowerCase()
   .replace(/[^a-z0-9]+/g, '-')
   .replace(/^-+|-+$/g, '');

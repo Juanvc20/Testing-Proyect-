@@ -178,6 +178,13 @@ export const usedVehicleController = (usedVehicles) => ({
   remove: async (req, res) => { await usedVehicles.remove(req.params.sku.toUpperCase()); res.status(204).end(); },
 });
 
+export const vehicleRequestController = (vehicleRequests) => ({
+  create: async (req, res) => res.status(201).json(await vehicleRequests.create(req.params.sku.toUpperCase(), req.body, res.locals.customer)),
+  listMine: (req, res) => res.json(vehicleRequests.listFor(res.locals.customer.id)),
+  list: (req, res) => res.json(vehicleRequests.list(req.query)),
+  changeStatus: async (req, res) => res.json(await vehicleRequests.changeStatus(req.params.id.toUpperCase(), req.body?.status, actorOf(res))),
+});
+
 export const userController = (users) => ({
   list: (req, res) => res.json(users.list()),
   create: async (req, res) => res.status(201).json(await users.create(req.body)),

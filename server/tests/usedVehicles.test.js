@@ -107,11 +107,11 @@ describe('Servicio: vehículos usados', () => {
     return created;
   };
 
-  test('semilla: 6 ejemplos, la lista pública oculta el vendido', () => {
+  test('semilla: 14 ejemplos, la lista pública oculta el vendido', () => {
     services = freshServices();
-    assert.equal(services.usedVehicles.list({}, { admin: true }).total, 6);
+    assert.equal(services.usedVehicles.list({}, { admin: true }).total, 14);
     const { items, total } = services.usedVehicles.list();
-    assert.equal(total, 5);
+    assert.equal(total, 13);
     assert.ok(!items.some((vehicle) => vehicle.sku === SOLD_SKU));
     assert.ok(items.every((vehicle) => !('updatedAt' in vehicle) && !('createdAt' in vehicle)));
   });
@@ -123,14 +123,14 @@ describe('Servicio: vehículos usados', () => {
     assert.throws(() => services.usedVehicles.list({ status: 'vendido' }), ValidationError);
   });
 
-  test('alta: SKU consecutivo VH-0007, fechas y evento; no sale ninguna fecha en la lista pública', async () => {
+  test('alta: SKU consecutivo VH-0015, fechas y evento; no sale ninguna fecha en la lista pública', async () => {
     services = freshServices();
     emitted.length = 0;
     const created = await services.usedVehicles.create(VALID);
-    assert.equal(created.sku, 'VH-0007');
+    assert.equal(created.sku, 'VH-0015');
     assert.equal(created.status, 'disponible');
     assert.equal(created.createdAt, created.updatedAt);
-    assert.deepEqual(emitted.map((e) => [e.type, e.payload.reason, e.payload.sku]), [['usedVehicle.changed', 'created', 'VH-0007']]);
+    assert.deepEqual(emitted.map((e) => [e.type, e.payload.reason, e.payload.sku]), [['usedVehicle.changed', 'created', 'VH-0015']]);
   });
 
   test('edición conserva SKU, estado y fecha de alta; actualiza updatedAt', async () => {
@@ -186,26 +186,26 @@ describe('Migración: colección usedVehicles ausente en un db.json existente', 
 
     assert.deepEqual(store.collection('parts'), old.parts);
     assert.deepEqual(store.collection('orders'), old.orders);
-    assert.equal(store.collection('usedVehicles').length, 6);
+    assert.equal(store.collection('usedVehicles').length, 14);
     assert.equal(store.nextId('PD'), 'PD-0006', 'los contadores existentes se respetan');
-    assert.equal(store.nextId('VH'), 'VH-0007');
+    assert.equal(store.nextId('VH'), 'VH-0015');
 
     const persisted = JSON.parse(readFileSync(file, 'utf8'));
-    assert.equal(persisted.usedVehicles.length, 6);
+    assert.equal(persisted.usedVehicles.length, 14);
     assert.deepEqual(persisted.parts, old.parts);
   });
 
-  test('si la colección ya existe (aunque vacía), no se vuelve a sembrar', async () => {
+  test('si la colección ya existe (aunque vacía), no se resiembra entera: solo recibe el lote nuevo, una vez', async () => {
     const file = path.join(dir, 'new-db.json');
     writeFileSync(file, JSON.stringify({ meta: { counters: { VH: 3 } }, parts: [], usedVehicles: [] }));
     const store = await new JsonStore({ filePath: file }).load({ seedFile });
-    assert.deepEqual(store.collection('usedVehicles'), []);
-    assert.equal(store.nextId('VH'), 'VH-0004');
+    assert.deepEqual(store.collection('usedVehicles').map((v) => v.sku), seed.meta.vehicleBatches['2026-12-lote-2']);
+    assert.equal(store.nextId('VH'), 'VH-0015');
   });
 
-  test('sin archivo, se crea desde el seed con los 6 ejemplos', async () => {
+  test('sin archivo, se crea desde el seed con los 14 ejemplos', async () => {
     const store = await new JsonStore({ filePath: path.join(dir, 'missing.json') }).load({ seedFile });
-    assert.equal(store.collection('usedVehicles').length, 6);
+    assert.equal(store.collection('usedVehicles').length, 14);
   });
 });
 
@@ -225,10 +225,10 @@ describe('API HTTP: /api/used-vehicles', () => {
     return client;
   };
 
-  test('lectura pública sin sesión: 5 vehículos, sin vendidos ni fechas', async () => {
+  test('lectura pública sin sesión: 13 vehículos, sin vendidos ni fechas', async () => {
     const res = await createClient(server.baseUrl).get('/api/used-vehicles');
     assert.equal(res.status, 200);
-    assert.equal(res.json.total, 5);
+    assert.equal(res.json.total, 13);
     assert.ok(res.json.items.every((v) => v.status !== 'vendido' && !('updatedAt' in v) && !('createdAt' in v)));
     assert.ok(res.json.items.some((v) => v.status === 'reservado'));
   });
@@ -240,7 +240,7 @@ describe('API HTTP: /api/used-vehicles', () => {
     const byYear = await client.get('/api/used-vehicles?minYear=2017');
     assert.ok(byYear.json.items.every((v) => v.year >= 2017));
     const byPrice = await client.get('/api/used-vehicles?maxPrice=12000');
-    assert.deepEqual(byPrice.json.items.map((v) => v.sku), ['VH-0005']);
+    assert.deepEqual(byPrice.json.items.map((v) => v.sku).sort(), ['VH-0005', 'VH-0007', 'VH-0011', 'VH-0014']);
     assert.equal((await client.get('/api/used-vehicles?minYear=abc')).status, 400);
     assert.equal((await client.get('/api/used-vehicles?status=vendido')).status, 400);
   });
@@ -259,7 +259,7 @@ describe('API HTTP: /api/used-vehicles', () => {
   test('con sesión la lista incluye vendidos y fechas', async () => {
     const client = await loggedIn();
     const res = await client.get('/api/used-vehicles');
-    assert.equal(res.json.total, 6);
+    assert.equal(res.json.total, 14);
     assert.ok(res.json.items.every((v) => v.createdAt && v.updatedAt));
   });
 

@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="../css/admin/vehicles.css">
   <link rel="stylesheet" href="../css/admin/orders.css">
   <link rel="stylesheet" href="../css/admin/staff.css">
+  <link rel="stylesheet" href="../css/admin/requests.css">
 </head>
 <body>
   <div class="admin-shell">
@@ -67,6 +68,10 @@
                 <path d="M5 16V11l1.8-4.5h10.4L19 11v5M3.5 16h17M7 16v2.5M17 16v2.5M6.5 12.5h.01M17.5 12.5h.01"/>
               </svg>
               <span class="sidebar__label">Vehículos</span>
+              <span class="nav__badge" data-admin-vehicle-requests-pending hidden>
+                <span aria-hidden="true" data-admin-vehicle-requests-pending-count></span>
+                <span class="visually-hidden">solicitudes de compra nuevas</span>
+              </span>
             </a>
           </li>
           <li>
@@ -474,6 +479,67 @@
             </svg>
             <p class="empty-state__title">Sin vehículos</p>
             <p>No hay vehículos que mostrar con la búsqueda y el filtro actuales.</p>
+          </section>
+
+          <section class="requests" aria-labelledby="solicitudes-title" data-admin-vehicle-requests>
+            <header class="requests__header">
+              <div class="view__heading">
+                <h3 class="requests__title" id="solicitudes-title">Solicitudes de compra</h3>
+                <p class="view__text">Clientes que pulsaron «Quiero comprarlo». Contáctalos y avanza el estado: recibida, contactada y cerrada (o descartada).</p>
+              </div>
+              <div class="toolbar__select">
+                <label class="visually-hidden" for="requests-status-filter">Filtrar solicitudes por estado</label>
+                <select class="control" id="requests-status-filter" name="status" data-admin-vehicle-requests-status-filter>
+                  <option value="">Todos los estados</option>
+                  <option value="recibida">Recibida</option>
+                  <option value="contactada">Contactada</option>
+                  <option value="cerrada">Cerrada</option>
+                  <option value="descartada">Descartada</option>
+                </select>
+              </div>
+            </header>
+
+            <div class="table-scroll" role="region" aria-label="Tabla de solicitudes de compra" tabindex="0">
+              <table class="data-table data-table--cards">
+                <thead class="data-table__head--cards">
+                  <tr>
+                    <th class="data-table__head-cell" scope="col">Vehículo</th>
+                    <th class="data-table__head-cell" scope="col">Cliente</th>
+                    <th class="data-table__head-cell" scope="col">Contacto</th>
+                    <th class="data-table__head-cell" scope="col">Fecha</th>
+                    <th class="data-table__head-cell" scope="col">Mensaje</th>
+                    <th class="data-table__head-cell" scope="col">Estado</th>
+                  </tr>
+                </thead>
+                <tbody class="data-table__body--cards" data-admin-vehicle-requests-body></tbody>
+                <template data-admin-vehicle-request-row>
+                  <tr class="data-table__row data-table__row--card">
+                    <td class="data-table__cell data-table__cell--card" data-label="Vehículo">
+                      <span class="request-vehicle" data-field="vehicle"></span>
+                      <span class="request-sku" data-field="sku"></span>
+                    </td>
+                    <td class="data-table__cell data-table__cell--card" data-label="Cliente" data-field="customer"></td>
+                    <td class="data-table__cell data-table__cell--card" data-label="Contacto">
+                      <a class="request-link" data-admin-vehicle-request-email></a>
+                      <a class="request-link" data-admin-vehicle-request-phone></a>
+                    </td>
+                    <td class="data-table__cell data-table__cell--card data-table__cell--muted" data-label="Fecha" data-field="date"></td>
+                    <td class="data-table__cell data-table__cell--card request-message" data-label="Mensaje" data-field="message"></td>
+                    <td class="data-table__cell data-table__cell--card" data-label="Estado">
+                      <select class="control status-select" name="status" data-admin-vehicle-request-status></select>
+                    </td>
+                  </tr>
+                </template>
+              </table>
+            </div>
+
+            <section class="empty-state" data-admin-empty="solicitudes" hidden>
+              <svg class="icon empty-state__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M4 5h16v11H9l-5 4z"/>
+              </svg>
+              <p class="empty-state__title">Sin solicitudes</p>
+              <p>No hay solicitudes de compra con el filtro actual.</p>
+            </section>
           </section>
         </section>
 

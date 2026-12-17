@@ -42,6 +42,8 @@ export const api = {
   // Etapa 2: vehículos usados de segunda mano (distinto de `vehicles`, el buscador de compatibilidad de piezas).
   usedVehicles: (filters) => request(`/used-vehicles${query(filters)}`),
   usedVehicle: (sku) => request(`/used-vehicles/${encodeURIComponent(sku)}`),
+  /** «Quiero comprarlo»: solicitud de compra de un vehículo (requiere cuenta de cliente). `message` es opcional. */
+  requestVehicle: (sku, message) => request(`/used-vehicles/${encodeURIComponent(sku)}/requests`, { method: 'POST', body: message ? { message } : {} }),
 
   inventorySummary: () => request('/inventory/summary'),
 
@@ -62,6 +64,7 @@ export const api = {
   changePassword: (currentPassword, newPassword) => request('/my/password', { method: 'POST', body: { currentPassword, newPassword } }),
   myOrders: () => request('/my/orders'),
   myOrder: (id) => request(`/my/orders/${encodeURIComponent(id)}`),
+  myVehicleRequests: () => request('/my/vehicle-requests'),
 
   complaints: () => request('/complaints'),
   createComplaint: (c) => request('/complaints', { method: 'POST', body: c }),

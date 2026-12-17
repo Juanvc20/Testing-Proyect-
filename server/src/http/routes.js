@@ -4,7 +4,7 @@ import { createEventStreamHandler } from './sse.js';
 import {
   authController, catalogController, inventoryController, stockController, orderController,
   requisitionController, complaintController, usedVehicleController, userController,
-  customerAccountController, customerStaffController,
+  customerAccountController, customerStaffController, vehicleRequestController,
 } from './controllers.js';
 import { createAccessGuards } from './middleware/access.js';
 
@@ -27,6 +27,7 @@ export function createApiRouter(services, { heartbeatMs } = {}) {
   const complaints = complaintController(services.complaints);
   const usedVehicles = usedVehicleController(services.usedVehicles);
   const users = userController(services.users);
+  const vehicleRequests = vehicleRequestController(services.vehicleRequests);
 
   api.get('/health', guard.public, (req, res) => res.json({ ok: true }));
 
@@ -82,6 +83,11 @@ export function createApiRouter(services, { heartbeatMs } = {}) {
   api.patch('/used-vehicles/:sku/status', guard.staff, h(usedVehicles.changeStatus));
   api.delete('/used-vehicles/:sku', guard.staff, h(usedVehicles.remove));
 
+  // Solicitudes de compra de vehículos usados: las envía un cliente con sesión; el personal las gestiona.
+  api.post('/used-vehicles/:sku/requests', guard.customer, h(vehicleRequests.create));
+  api.get('/vehicle-requests', guard.staff, h(vehicleRequests.list));
+  api.patch('/vehicle-requests/:id', guard.staff, h(vehicleRequests.changeStatus));
+
   // Etapa 5: usuarios del panel (solo Dueño).
   api.get('/users', guard.owner, h(users.list));
   api.post('/users', guard.owner, h(users.create));
@@ -90,6 +96,7 @@ export function createApiRouter(services, { heartbeatMs } = {}) {
   // Etapa 6: cuentas de cliente. «Mis pedidos» y el perfil son solo de la sesión de cliente; el personal ve la lista.
   api.get('/my/orders', guard.customer, account.orders);
   api.get('/my/orders/:id', guard.customer, account.order);
+  api.get('/my/vehicle-requests', guard.customer, vehicleRequests.listMine);
   api.get('/my/profile', guard.customer, account.profile);
   api.patch('/my/profile', guard.customer, h(account.updateProfile));
   api.post('/my/password', guard.customer, h(account.changePassword));

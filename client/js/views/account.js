@@ -1,6 +1,7 @@
 import { api } from '../api.js';
 import { html, raw, formatMoney, formatDate } from '../format.js';
 import { toast } from '../components/ui.js';
+import { requestStatusPill, requestVehicleName } from '../components/requestStatus.js';
 import { refreshSession, signOut, isCustomerSession, getSession } from '../session.js';
 
 const PHONE_PATTERN = String.raw`[0-9+\-\(\) ]{7,20}`;
@@ -62,6 +63,20 @@ const ordersList = (orders) => (orders.length
   ? html`${orders.map((order) => raw(orderCard(order)))}`
   : html`<p class="muted">Todavía no tienes pedidos. <a href="#catalogo">Ir al catálogo</a></p>`);
 
+const vehicleRequestItem = (request) => html`
+  <li class="request-card">
+    <div class="request-card__head">
+      <strong class="request-card__vehicle">${requestVehicleName(request.vehicle)}</strong>
+      ${requestStatusPill(request.status)}
+    </div>
+    <p class="request-card__meta"><span class="mono">${request.id}</span> · <span class="mono">${request.sku}</span> · <span class="muted">${formatDate(request.createdAt)}</span></p>
+    ${request.message ? raw(html`<p class="request-card__message">«${request.message}»</p>`) : ''}
+  </li>`;
+
+const vehicleRequestsList = (requests) => (requests.length
+  ? html`<ul class="request-list">${requests.map((request) => raw(vehicleRequestItem(request)))}</ul>`
+  : html`<p class="muted">Todavía no has pedido ningún vehículo. <a href="#usados">Ver vehículos usados</a></p>`);
+
 const accountPage = (profile) => html`
   <div class="section-head">
     <div><div class="eyebrow">Tienda</div><h1>Mi cuenta</h1></div>
@@ -95,6 +110,10 @@ const accountPage = (profile) => html`
   <section class="panel" aria-labelledby="account-orders-title">
     <h2 id="account-orders-title">Mis pedidos</h2>
     <div data-account-orders><p class="loading">Cargando…</p></div>
+  </section>
+  <section class="panel" aria-labelledby="account-requests-title">
+    <h2 id="account-requests-title">Mis solicitudes de vehículos</h2>
+    <div data-account-requests aria-live="polite"><p class="loading">Cargando…</p></div>
   </section>`;
 
 /** Mi cuenta: datos editables, cambio de contraseña, cierre de sesión y pedidos con su estado. */
@@ -109,6 +128,7 @@ export async function render(el, params, { navigate, isCurrent }) {
 
   el.innerHTML = accountPage(session.profile);
   const ordersBox = el.querySelector('[data-account-orders]');
+  const requestsBox = el.querySelector('[data-account-requests]');
   const feedback = (name) => el.querySelector(`[data-account-feedback="${name}"]`);
   const say = (name, message, { error = false } = {}) => {
     const box = feedback(name);
@@ -123,6 +143,15 @@ export async function render(el, params, { navigate, isCurrent }) {
     } catch (error) {
       console.error('No se pudieron cargar los pedidos:', error);
       ordersBox.innerHTML = html`<p class="notice">No se pudieron cargar tus pedidos: ${error.message}</p>`;
+    }
+  };
+
+  const loadVehicleRequests = async () => {
+    try {
+      requestsBox.innerHTML = vehicleRequestsList(await api.myVehicleRequests());
+    } catch (error) {
+      console.error('No se pudieron cargar las solicitudes de vehículos:', error);
+      requestsBox.innerHTML = html`<p class="notice">No se pudieron cargar tus solicitudes: ${error.message}</p>`;
     }
   };
 
@@ -186,5 +215,5 @@ export async function render(el, params, { navigate, isCurrent }) {
     }
   });
 
-  await loadOrders();
+  await Promise.all([loadOrders(), loadVehicleRequests()]);
 }

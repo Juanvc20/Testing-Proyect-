@@ -2,6 +2,7 @@ import { api } from '../api.js';
 import { html, raw, formatMoney, formatMileage } from '../format.js';
 import { loading, errorNotice } from '../components/ui.js';
 import { vehicleImage } from '../images.js';
+import { unavailableReason } from '../components/vehicleAvailability.js';
 
 const ROUTE = 'usados';
 const STATUS_PILL = Object.freeze({
@@ -15,6 +16,20 @@ const EMPTY_FILTERS = Object.freeze(Object.fromEntries(FILTER_KEYS.map((key) => 
 export function statusPill(status) {
   const { tone, label } = STATUS_PILL[status] ?? { tone: 'mute', label: status };
   return raw(html`<span class="pill pill--${tone}">${label}</span>`);
+}
+
+/** «Quiero comprarlo» y «Ver estado». Con el vehículo reservado o vendido, comprar queda deshabilitado y la razón se escribe. */
+function vehicleActions(vehicle) {
+  const reason = unavailableReason(vehicle.status);
+  const reasonId = `vehicle-reason-${vehicle.sku}`;
+  return html`
+    <div class="vehicle-card__actions">
+      <button class="btn btn--primary btn--small" type="button" data-vehicle-action="buy" data-vehicle-sku="${vehicle.sku}"
+        ${reason ? raw(html`disabled aria-describedby="${reasonId}"`) : ''}>Quiero comprarlo</button>
+      <button class="btn btn--small" type="button" data-vehicle-action="status" data-vehicle-sku="${vehicle.sku}"
+        aria-label="Ver estado de ${vehicle.brand} ${vehicle.model} ${vehicle.year}">Ver estado</button>
+    </div>
+    ${reason ? raw(html`<p class="vehicle-card__reason" id="${reasonId}">${reason}</p>`) : ''}`;
 }
 
 /** Tarjeta de un vehículo usado: marca, modelo, año, millaje, precio, descripción y estado. */
@@ -36,6 +51,7 @@ export function vehicleCard(vehicle) {
       <footer class="vehicle-card__foot">
         <span class="price">${formatMoney(vehicle.price)}</span>
         <span class="mono muted">${vehicle.sku}</span>
+        ${raw(vehicleActions(vehicle))}
       </footer>
     </article>`);
 }

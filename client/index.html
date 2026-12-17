@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="css/orders.css">
   <link rel="stylesheet" href="css/account.css">
   <link rel="stylesheet" href="css/images.css">
+  <link rel="stylesheet" href="css/vehicle-actions.css">
 </head>
 <body>
   <header class="site-header">
@@ -45,6 +46,32 @@
   <footer class="site-footer">
     <div class="page">AutoCore · Autopartes nuevas, usadas e importadas para todas las marcas · Datos de ejemplo</div>
   </footer>
+
+  <!-- Diálogos de «Vehículos usados»: se rellenan desde js/vehicleActions.js -->
+  <dialog class="vehicle-dialog" aria-labelledby="vehicle-status-title" data-vehicle-status-dialog>
+    <article class="vehicle-dialog__panel">
+      <header class="vehicle-dialog__header">
+        <h2 class="vehicle-dialog__title" id="vehicle-status-title" tabindex="-1">Estado del vehículo</h2>
+      </header>
+      <div class="vehicle-dialog__body" aria-live="polite" aria-busy="false" data-vehicle-status-body></div>
+      <footer class="vehicle-dialog__footer">
+        <button class="btn" type="button" data-vehicle-dialog-close>Cerrar</button>
+      </footer>
+    </article>
+  </dialog>
+
+  <dialog class="vehicle-dialog" aria-labelledby="vehicle-buy-title" data-vehicle-buy-dialog>
+    <form class="vehicle-dialog__panel" data-vehicle-buy-form novalidate>
+      <header class="vehicle-dialog__header">
+        <h2 class="vehicle-dialog__title" id="vehicle-buy-title" tabindex="-1">Quiero comprarlo</h2>
+      </header>
+      <div class="vehicle-dialog__body" aria-live="polite" aria-busy="false" data-vehicle-buy-body></div>
+      <footer class="vehicle-dialog__footer">
+        <button class="btn" type="button" data-vehicle-dialog-close data-vehicle-buy-cancel>Cancelar</button>
+        <button class="btn btn--primary" type="submit" data-vehicle-buy-submit>Enviar solicitud</button>
+      </footer>
+    </form>
+  </dialog>
 
   <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
   <script type="module" src="js/main.js"></script>

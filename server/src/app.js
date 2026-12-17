@@ -8,6 +8,7 @@ import { ComplaintService } from './services/complaintService.js';
 import { StockService } from './services/stockService.js';
 import { StockLedger } from './services/stockLedger.js';
 import { UsedVehicleService } from './services/usedVehicleService.js';
+import { VehicleRequestService } from './services/vehicleRequestService.js';
 import { UserService } from './services/userService.js';
 import { CustomerService } from './services/customerService.js';
 import { AuthService } from './services/authService.js';
@@ -42,6 +43,7 @@ export function createServices(store, { clock, admin, limits = {} } = {}) {
     requisition: new RequisitionService({ ...repos, clock }),
     complaints: new ComplaintService({ ...repos, clock }),
     usedVehicles: new UsedVehicleService({ ...repos, events, clock }),
+    vehicleRequests: new VehicleRequestService({ ...repos, events, clock, maxRequests: limits.vehicleRequests }),
   };
 }
 
